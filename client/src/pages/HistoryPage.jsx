@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import ExpenseList from '../components/ExpenseList';
@@ -41,28 +41,28 @@ export default function HistoryPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in text-[#d6deeb]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in text-[var(--text-primary)]">
       {/* Top Navigation Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#1d3b53]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#7fdbca]/15 text-[#7fdbca] flex items-center justify-center border border-[#7fdbca]/30">
+            <div className="w-9 h-9 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/30">
               <History className="w-5 h-5 stroke-[2.25]" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#ffffff] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-bright)] tracking-tight">
               Household Activity History
             </h1>
             <button
               onClick={handleRefresh}
-              className={`p-1.5 text-[#7f97b2] hover:text-[#7fdbca] rounded-lg hover:bg-[#0b253a] transition ${
-                refreshing ? 'animate-spin text-[#7fdbca]' : ''
+              className={`p-1.5 text-[var(--text-muted)] hover:text-[var(--accent)] rounded-lg hover:bg-[var(--bg-surface)] transition ${
+                refreshing ? 'animate-spin text-[var(--accent)]' : ''
               }`}
               title="Refresh history"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-xs sm:text-sm text-[#7f97b2]">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
             Detailed monthly log of shared household expenses and debt repayments
           </p>
         </div>
@@ -70,12 +70,12 @@ export default function HistoryPage() {
 
       {/* Main Content Area */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#7f97b2]">
-          <Loader2 className="w-8 h-8 animate-spin text-[#7fdbca]" />
+        <div className="py-20 flex flex-col items-center justify-center gap-3 text-[var(--text-muted)]">
+          <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
           <p className="text-sm font-semibold">Loading transaction records...</p>
         </div>
       ) : (
-        <div className="shadow-lg rounded-lg overflow-hidden border border-[#1d3b53]">
+        <div className="shadow-lg rounded-lg overflow-hidden border border-[var(--border)]">
           <ExpenseList
             expenses={expenses}
             settlements={settlements}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { X, Receipt, AlertCircle, Loader2 } from 'lucide-react';
@@ -96,19 +96,19 @@ export default function AddExpenseModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-2.5 pt-3 sm:p-4 overflow-y-auto bg-[#011627]/85 backdrop-blur-xs animate-fade-in text-[#d6deeb]">
-      <div className="bg-[#0b253a] rounded-lg shadow-2xl border border-[#1d3b53] w-full max-w-lg overflow-hidden flex flex-col my-1 sm:my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]">
+    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-2.5 pt-3 sm:p-4 overflow-y-auto bg-[var(--bg-base)]/85 backdrop-blur-xs animate-fade-in text-[var(--text-primary)]">
+      <div className="bg-[var(--bg-surface)] rounded-lg shadow-2xl border border-[var(--border)] w-full max-w-lg overflow-hidden flex flex-col my-1 sm:my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]">
         {/* Modal Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#1d3b53] flex items-center justify-between bg-[#071c2f]/80 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-deep)]/80 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#7fdbca]/15 text-[#7fdbca] flex items-center justify-center border border-[#7fdbca]/30">
+            <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/30">
               <Receipt className="w-4 h-4" />
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-[#ffffff]">Add New Expense</h2>
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text-bright)]">Add New Expense</h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-[#7f97b2] hover:text-[#ffffff] hover:bg-[#13344f] rounded-lg transition"
+            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-bright)] hover:bg-[var(--bg-elevated)] rounded-lg transition"
             title="Close"
           >
             <X className="w-5 h-5" />
@@ -118,7 +118,7 @@ export default function AddExpenseModal({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto flex-1">
           {error && (
-            <div className="p-3 bg-[#ff5874]/10 border border-[#ff5874]/30 rounded-lg text-[#ff5874] text-xs flex items-center gap-2">
+            <div className="p-3 bg-[var(--negative)]/10 border border-[var(--negative)]/30 rounded-lg text-[var(--negative)] text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -126,7 +126,7 @@ export default function AddExpenseModal({
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-bold text-[#7f97b2] uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
               Expense Description
             </label>
             <input
@@ -134,7 +134,7 @@ export default function AddExpenseModal({
               placeholder="e.g. Costco groceries, WiFi bill"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#011627] border border-[#1d3b53] text-[#d6deeb] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7fdbca]/20 focus:border-[#7fdbca] transition"
+              className="w-full px-3.5 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition"
               required
             />
           </div>
@@ -142,7 +142,7 @@ export default function AddExpenseModal({
           {/* Amount & Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-[#7f97b2] uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
                 Total Amount
               </label>
               <div className="relative">
@@ -153,10 +153,10 @@ export default function AddExpenseModal({
                   placeholder="0"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full pl-3.5 pr-12 py-2.5 text-sm bg-[#011627] border border-[#1d3b53] text-[#ffffff] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7fdbca]/20 focus:border-[#7fdbca] font-bold transition"
+                  className="w-full pl-3.5 pr-12 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold transition"
                   required
                 />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#7f97b2] font-black text-xs pointer-events-none">
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
                   Ks
                 </span>
               </div>
@@ -171,16 +171,16 @@ export default function AddExpenseModal({
 
           {/* Paid By */}
           <div>
-            <label className="block text-xs font-bold text-[#7f97b2] uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
               Who Paid?
             </label>
             <select
               value={paidBy}
               onChange={(e) => setPaidBy(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#011627] border border-[#1d3b53] text-[#d6deeb] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7fdbca]/20 focus:border-[#7fdbca] transition font-medium"
+              className="w-full px-3.5 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition font-medium"
             >
               {users.map((u) => (
-                <option key={u._id} value={u._id} className="bg-[#0b253a] text-[#d6deeb]">
+                <option key={u._id} value={u._id} className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
                   {u.name} {u._id === currentUser?._id ? '(You)' : ''}
                 </option>
               ))}
@@ -190,19 +190,19 @@ export default function AddExpenseModal({
           {/* Split Between */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-[#7f97b2] uppercase tracking-wider">
+              <label className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
                 Split Between
               </label>
               <button
                 type="button"
                 onClick={handleSelectAll}
-                className="text-xs font-bold text-[#7fdbca] hover:underline"
+                className="text-xs font-bold text-[var(--accent)] hover:underline"
               >
                 Select All
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 bg-[#071c2f] p-3 rounded-lg border border-[#1d3b53]">
+            <div className="grid grid-cols-1 gap-2 bg-[var(--bg-deep)] p-3 rounded-lg border border-[var(--border)]">
               {users.map((u) => {
                 const isChecked = splitBetween.includes(u._id);
                 return (
@@ -210,8 +210,8 @@ export default function AddExpenseModal({
                     key={u._id}
                     className={`flex items-center justify-between p-2 rounded-md cursor-pointer border transition text-sm ${
                       isChecked
-                        ? 'bg-[#0b253a] border-[#2b5475] text-[#ffffff] font-medium shadow-2xs'
-                        : 'bg-transparent border-transparent text-[#7f97b2] hover:bg-[#0d2840]'
+                        ? 'bg-[var(--bg-surface)] border-[var(--border-hover)] text-[var(--text-bright)] font-medium shadow-2xs'
+                        : 'bg-transparent border-transparent text-[var(--text-muted)] hover:bg-[#0d2840]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -219,18 +219,18 @@ export default function AddExpenseModal({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => handleToggleParticipant(u._id)}
-                        className="w-4 h-4 accent-[#7fdbca] rounded border-[#1d3b53]"
+                        className="w-4 h-4 accent-[var(--accent)] rounded border-[var(--border)]"
                       />
                       <div
-                        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-[#011627] font-black"
-                        style={{ backgroundColor: u.avatarColor || '#7fdbca' }}
+                        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-[var(--on-accent)] font-black"
+                        style={{ backgroundColor: u.avatarColor || 'var(--accent)' }}
                       >
                         {u.name.charAt(0)}
                       </div>
                       <span>{u.name}</span>
                     </div>
                     {isChecked && parsedAmount > 0 && (
-                      <span className="text-xs font-bold text-[#7fdbca]">
+                      <span className="text-xs font-bold text-[var(--accent)]">
                         {formatMMK(perPersonShare)}
                       </span>
                     )}
@@ -241,9 +241,9 @@ export default function AddExpenseModal({
 
             {/* Split breakdown banner */}
             {parsedAmount > 0 && numParticipants > 0 && (
-              <p className="mt-2 text-xs text-[#7f97b2] text-right">
+              <p className="mt-2 text-xs text-[var(--text-muted)] text-right">
                 {formatMMK(parsedAmount)} split between {numParticipants} roommates ={' '}
-                <strong className="text-[#7fdbca] font-bold">{formatMMK(perPersonShare)} each</strong>
+                <strong className="text-[var(--accent)] font-bold">{formatMMK(perPersonShare)} each</strong>
               </p>
             )}
           </div>
@@ -254,14 +254,14 @@ export default function AddExpenseModal({
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2.5 text-sm font-semibold text-[#7f97b2] hover:text-[#ffffff] hover:bg-[#13344f] rounded-lg transition"
+              className="px-4 py-2.5 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-bright)] hover:bg-[var(--bg-elevated)] rounded-lg transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 text-sm font-black text-[#011627] bg-[#7fdbca] hover:bg-[#7fdbca]/90 active:bg-[#68c9b8] rounded-lg shadow-md shadow-[#7fdbca]/20 transition flex items-center gap-2 disabled:opacity-50"
+              className="px-5 py-2.5 text-sm font-black text-[var(--on-accent)] bg-[var(--accent)] hover:bg-[var(--accent)]/90 active:bg-[#68c9b8] rounded-lg shadow-md shadow-[var(--accent)]/20 transition flex items-center gap-2 disabled:opacity-50"
             >
               {loading ? (
                 <>

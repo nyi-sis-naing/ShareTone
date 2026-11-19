@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+﻿import { useState, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -161,29 +161,29 @@ export default function ActivityCalendarView({
     .reduce((sum, c) => sum + (c.data.totalExpense || 0), 0);
 
   return (
-    <div className="space-y-3.5 animate-fade-in text-[#d6deeb]">
+    <div className="space-y-3.5 animate-fade-in text-[var(--text-primary)]">
       {/* Calendar Navigation Header - Compact */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 sm:p-3.5 bg-[#071c2f] rounded-lg border border-[#1d3b53]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 sm:p-3.5 bg-[var(--bg-deep)] rounded-lg border border-[var(--border)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#7fdbca]/15 text-[#7fdbca] flex items-center justify-center border border-[#7fdbca]/30 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/30 shrink-0">
             <CalendarIcon className="w-4 h-4 stroke-[2.25]" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-black text-[#ffffff] tracking-tight">
+              <h3 className="text-base font-black text-[var(--text-bright)] tracking-tight">
                 {MONTH_NAMES[viewMonth]} {viewYear}
               </h3>
               <button
                 type="button"
                 onClick={handleJumpToToday}
-                className="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-[#0b253a] text-[#7fdbca] border border-[#1d3b53] hover:border-[#7fdbca]/50 transition"
+                className="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-[var(--bg-surface)] text-[var(--accent)] border border-[var(--border)] hover:border-[var(--accent)]/50 transition"
               >
                 Today
               </button>
             </div>
-            <p className="text-[11px] text-[#7f97b2] leading-tight mt-0.5">
+            <p className="text-[11px] text-[var(--text-muted)] leading-tight mt-0.5">
               Monthly spend:{' '}
-              <span className="font-extrabold text-[#7fdbca]">
+              <span className="font-extrabold text-[var(--accent)]">
                 {formatNumber(monthlyTotalSpend)} Ks
               </span>
             </p>
@@ -195,7 +195,7 @@ export default function ActivityCalendarView({
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="p-1.5 rounded-md bg-[#0b253a] hover:bg-[#13344f] text-[#7f97b2] hover:text-[#ffffff] border border-[#1d3b53] transition"
+            className="p-1.5 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-bright)] border border-[var(--border)] transition"
             title="Previous Month"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
@@ -203,7 +203,7 @@ export default function ActivityCalendarView({
           <button
             type="button"
             onClick={handleNextMonth}
-            className="p-1.5 rounded-md bg-[#0b253a] hover:bg-[#13344f] text-[#7f97b2] hover:text-[#ffffff] border border-[#1d3b53] transition"
+            className="p-1.5 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-bright)] border border-[var(--border)] transition"
             title="Next Month"
           >
             <ChevronRight className="w-3.5 h-3.5" />
@@ -212,14 +212,14 @@ export default function ActivityCalendarView({
       </div>
 
       {/* Main Themed Calendar Grid - Compact Height */}
-      <div className="bg-[#0b253a] rounded-lg border border-[#1d3b53] overflow-hidden shadow-xs">
+      <div className="bg-[var(--bg-surface)] rounded-lg border border-[var(--border)] overflow-hidden shadow-xs">
         {/* Days of week */}
-        <div className="grid grid-cols-7 border-b border-[#1d3b53] bg-[#071c2f]/95 text-center">
+        <div className="grid grid-cols-7 border-b border-[var(--border)] bg-[var(--bg-deep)]/95 text-center">
           {DAYS_OF_WEEK.map((dayName, idx) => (
             <div
               key={dayName}
               className={`py-1.5 text-[11px] font-bold uppercase tracking-wider ${
-                idx === 0 || idx === 6 ? 'text-[#ff5874]/80' : 'text-[#7f97b2]'
+                idx === 0 || idx === 6 ? 'text-[var(--negative)]/80' : 'text-[var(--text-muted)]'
               }`}
             >
               {dayName}
@@ -228,7 +228,7 @@ export default function ActivityCalendarView({
         </div>
 
         {/* Calendar Day Cells - Compact heights: h-12 on mobile, h-14 on desktop */}
-        <div className="grid grid-cols-7 divide-x divide-y divide-[#1d3b53]/60">
+        <div className="grid grid-cols-7 divide-x divide-y divide-[var(--border)]/60">
           {calendarCells.map((cell) => {
             const isToday = cell.dateStr === todayStr;
             const isSelected = cell.dateStr === selectedDateStr;
@@ -243,10 +243,10 @@ export default function ActivityCalendarView({
                 onClick={() => setSelectedDateStr(cell.dateStr)}
                 className={`h-12 sm:h-14 p-1 sm:p-1.5 text-left transition-all flex flex-col justify-between relative group ${
                   isSelected
-                    ? 'bg-[#13344f] ring-2 ring-inset ring-[#7fdbca]'
+                    ? 'bg-[var(--bg-elevated)] ring-2 ring-inset ring-[var(--accent)]'
                     : cell.isCurrentMonth
-                    ? 'bg-[#0b253a] hover:bg-[#0f2d45]'
-                    : 'bg-[#061827]/60 text-[#3b5973] hover:bg-[#0b253a]/40'
+                    ? 'bg-[var(--bg-surface)] hover:bg-[#0f2d45]'
+                    : 'bg-[#061827]/60 text-[#3b5973] hover:bg-[var(--bg-surface)]/40'
                 }`}
               >
                 {/* Header of cell: day number + indicator dots */}
@@ -254,11 +254,11 @@ export default function ActivityCalendarView({
                   <span
                     className={`text-[11px] font-black px-1 py-0.2 rounded ${
                       isToday
-                        ? 'bg-[#7fdbca] text-[#011627]'
+                        ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                         : isSelected
-                        ? 'text-[#7fdbca]'
+                        ? 'text-[var(--accent)]'
                         : cell.isCurrentMonth
-                        ? 'text-[#d6deeb]'
+                        ? 'text-[var(--text-primary)]'
                         : 'text-[#486b88]'
                     }`}
                   >
@@ -270,13 +270,13 @@ export default function ActivityCalendarView({
                     <div className="flex items-center gap-0.5">
                       {expenseCount > 0 && (
                         <span
-                          className="w-1.5 h-1.5 rounded-full bg-[#7fdbca]"
+                          className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]"
                           title={`${expenseCount} expense(s)`}
                         />
                       )}
                       {settlementCount > 0 && (
                         <span
-                          className="w-1.5 h-1.5 rounded-full bg-[#22da6e]"
+                          className="w-1.5 h-1.5 rounded-full bg-[var(--positive)]"
                           title={`${settlementCount} settlement(s)`}
                         />
                       )}
@@ -288,17 +288,17 @@ export default function ActivityCalendarView({
                 <div className="w-full text-right leading-none mt-auto">
                   {cell.data?.totalExpense > 0 ? (
                     <div className="inline-flex items-baseline gap-0.5 justify-end">
-                      <span className="text-[10px] sm:text-[11px] font-black text-[#7fdbca] leading-none truncate max-w-full">
+                      <span className="text-[10px] sm:text-[11px] font-black text-[var(--accent)] leading-none truncate max-w-full">
                         {formatNumber(cell.data.totalExpense)}
                       </span>
-                      <span className="text-[8px] font-bold text-[#7fdbca]/75 hidden sm:inline leading-none">
+                      <span className="text-[8px] font-bold text-[var(--accent)]/75 hidden sm:inline leading-none">
                         Ks
                       </span>
                     </div>
                   ) : cell.data?.totalSettlement > 0 ? (
                     <div className="inline-flex items-center justify-end gap-0.5 text-right">
-                      <CheckCircle className="w-2.5 h-2.5 text-[#22da6e]" />
-                      <span className="text-[9px] font-bold text-[#22da6e] leading-none">
+                      <CheckCircle className="w-2.5 h-2.5 text-[var(--positive)]" />
+                      <span className="text-[9px] font-bold text-[var(--positive)] leading-none">
                         Paid
                       </span>
                     </div>
@@ -311,21 +311,21 @@ export default function ActivityCalendarView({
       </div>
 
       {/* Selected Day Inspector Panel - Compact */}
-      <div className="p-3 sm:p-4 bg-[#071c2f] rounded-lg border border-[#1d3b53] shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between pb-1.5 border-b border-[#1d3b53]">
+      <div className="p-3 sm:p-4 bg-[var(--bg-deep)] rounded-lg border border-[var(--border)] shadow-xs space-y-2.5">
+        <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-[#7fdbca]" />
-            <h4 className="text-xs sm:text-sm font-bold text-[#ffffff]">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <h4 className="text-xs sm:text-sm font-bold text-[var(--text-bright)]">
               Transactions on {formatFullDate(selectedDateStr)}
             </h4>
           </div>
-          <span className="text-[11px] text-[#7f97b2]">
+          <span className="text-[11px] text-[var(--text-muted)]">
             {selectedDayData.expenses.length + selectedDayData.settlements.length} total
           </span>
         </div>
 
         {!hasSelectedDayActivity ? (
-          <div className="py-4 text-center text-[#5f7e97] text-xs">
+          <div className="py-4 text-center text-[var(--text-dimmer)] text-xs">
             No expenses or settlements recorded on this day.
           </div>
         ) : (
@@ -335,19 +335,19 @@ export default function ActivityCalendarView({
               <div
                 key={`day-exp-${item._id}`}
                 onClick={() => onSelectActivity({ ...item, activityType: 'expense' })}
-                className="p-2 sm:p-2.5 bg-[#0b253a] hover:bg-[#0f2d45] rounded-lg border border-[#1d3b53] hover:border-[#7fdbca]/40 transition flex items-center justify-between cursor-pointer group"
+                className="p-2 sm:p-2.5 bg-[var(--bg-surface)] hover:bg-[#0f2d45] rounded-lg border border-[var(--border)] hover:border-[var(--accent)]/40 transition flex items-center justify-between cursor-pointer group"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-md bg-[#13344f] text-[#82aaff] flex items-center justify-center border border-[#1d3b53] shrink-0">
+                  <div className="w-6 h-6 rounded-md bg-[var(--bg-elevated)] text-[var(--accent-blue)] flex items-center justify-center border border-[var(--border)] shrink-0">
                     <Receipt className="w-3 h-3" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#ffffff] group-hover:text-[#7fdbca] transition truncate">
+                    <p className="text-xs font-bold text-[var(--text-bright)] group-hover:text-[var(--accent)] transition truncate">
                       {item.title}
                     </p>
-                    <p className="text-[10px] text-[#7f97b2]">
+                    <p className="text-[10px] text-[var(--text-muted)]">
                       Paid by{' '}
-                      <strong className="text-[#d6deeb]">
+                      <strong className="text-[var(--text-primary)]">
                         {item.paidBy?._id === currentUser?._id ? 'You' : item.paidBy?.name}
                       </strong>
                     </p>
@@ -356,14 +356,14 @@ export default function ActivityCalendarView({
 
                 <div className="text-right shrink-0 flex items-center gap-1.5">
                   <div className="flex items-baseline gap-0.5">
-                    <span className="font-extrabold text-[#ffffff] text-xs">
+                    <span className="font-extrabold text-[var(--text-bright)] text-xs">
                       {formatNumber(item.amount)}
                     </span>
-                    <span className="text-[9px] font-bold text-[#7f97b2]">
+                    <span className="text-[9px] font-bold text-[var(--text-muted)]">
                       Ks
                     </span>
                   </div>
-                  <ArrowRight className="w-3 h-3 text-[#5f7e97] group-hover:text-[#7fdbca] transition" />
+                  <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--accent)] transition" />
                 </div>
               </div>
             ))}
@@ -373,17 +373,17 @@ export default function ActivityCalendarView({
               <div
                 key={`day-set-${item._id}`}
                 onClick={() => onSelectActivity({ ...item, activityType: 'settlement' })}
-                className="p-2 sm:p-2.5 bg-[#0b253a] hover:bg-[#0f2d45] rounded-lg border border-[#1d3b53] hover:border-[#22da6e]/40 transition flex items-center justify-between cursor-pointer group"
+                className="p-2 sm:p-2.5 bg-[var(--bg-surface)] hover:bg-[#0f2d45] rounded-lg border border-[var(--border)] hover:border-[var(--positive)]/40 transition flex items-center justify-between cursor-pointer group"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-md bg-[#22da6e]/15 text-[#22da6e] flex items-center justify-center border border-[#22da6e]/30 shrink-0">
+                  <div className="w-6 h-6 rounded-md bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center border border-[var(--positive)]/30 shrink-0">
                     <CheckCircle className="w-3 h-3" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#ffffff] group-hover:text-[#7fdbca] transition truncate">
+                    <p className="text-xs font-bold text-[var(--text-bright)] group-hover:text-[var(--accent)] transition truncate">
                       {item.payer?.name} paid {item.receiver?.name}
                     </p>
-                    <p className="text-[10px] text-[#7f97b2]">
+                    <p className="text-[10px] text-[var(--text-muted)]">
                       Debt repayment settled
                     </p>
                   </div>
@@ -391,14 +391,14 @@ export default function ActivityCalendarView({
 
                 <div className="text-right shrink-0 flex items-center gap-1.5">
                   <div className="flex items-baseline gap-0.5">
-                    <span className="font-extrabold text-[#22da6e] text-xs">
+                    <span className="font-extrabold text-[var(--positive)] text-xs">
                       {formatNumber(item.amount)}
                     </span>
-                    <span className="text-[9px] font-bold text-[#22da6e]/80">
+                    <span className="text-[9px] font-bold text-[var(--positive)]/80">
                       Ks
                     </span>
                   </div>
-                  <ArrowRight className="w-3 h-3 text-[#5f7e97] group-hover:text-[#22da6e] transition" />
+                  <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--positive)] transition" />
                 </div>
               </div>
             ))}

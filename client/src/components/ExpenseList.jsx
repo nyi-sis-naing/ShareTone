@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+﻿import { useState, useMemo } from 'react';
 import api from '../services/api';
 import {
   Trash2,
@@ -172,22 +172,22 @@ export default function ExpenseList({
   };
 
   return (
-    <div className="bg-[#0b253a] rounded-lg border border-[#1d3b53] shadow-sm overflow-hidden text-[#d6deeb]">
+    <div className="bg-[var(--bg-surface)] rounded-lg border border-[var(--border)] shadow-sm overflow-hidden text-[var(--text-primary)]">
       {/* Header and Controls */}
-      <div className="p-5 border-b border-[#1d3b53] bg-[#081e31]/70 space-y-3.5">
+      <div className="p-5 border-b border-[var(--border)] bg-[#081e31]/70 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="font-bold text-[#ffffff] text-base">Household Activity History</h3>
+          <h3 className="font-bold text-[var(--text-bright)] text-base">Household Activity History</h3>
 
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
             {/* View Mode Switcher: List vs Calendar */}
-            <div className="flex items-center gap-1 bg-[#011627] p-1 rounded-lg border border-[#1d3b53]">
+            <div className="flex items-center gap-1 bg-[var(--bg-base)] p-1 rounded-lg border border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
                 className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1.5 ${
                   viewMode === 'list'
-                    ? 'bg-[#0b253a] text-[#7fdbca] border border-[#1d3b53] shadow-xs'
-                    : 'text-[#7f97b2] hover:text-[#d6deeb]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent)] border border-[var(--border)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
                 title="List View"
               >
@@ -199,8 +199,8 @@ export default function ExpenseList({
                 onClick={() => setViewMode('calendar')}
                 className={`px-2.5 py-1 text-xs font-bold rounded-md transition flex items-center gap-1.5 ${
                   viewMode === 'calendar'
-                    ? 'bg-[#0b253a] text-[#7fdbca] border border-[#1d3b53] shadow-xs'
-                    : 'text-[#7f97b2] hover:text-[#d6deeb]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent)] border border-[var(--border)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
                 title="Calendar View"
               >
@@ -216,7 +216,7 @@ export default function ExpenseList({
                   setClearScope(selectedMonth !== 'all' ? 'month' : 'all');
                   setIsClearModalOpen(true);
                 }}
-                className="px-3 py-1.5 text-xs font-bold text-[#ff5874] hover:text-[#ff7890] bg-[#ff5874]/10 hover:bg-[#ff5874]/20 rounded-lg border border-[#ff5874]/30 transition flex items-center gap-1.5 shadow-xs"
+                className="px-3 py-1.5 text-xs font-bold text-[var(--negative)] hover:text-[#ff7890] bg-[var(--negative)]/10 hover:bg-[var(--negative)]/20 rounded-lg border border-[var(--negative)]/30 transition flex items-center gap-1.5 shadow-xs"
                 title="Clear activity history"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -231,14 +231,14 @@ export default function ExpenseList({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             {/* Monthly Filter Dropdown */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[#7f97b2] uppercase tracking-wider">
+              <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
                 Month:
               </span>
               <div className="relative">
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="appearance-none pl-3 pr-8 py-1.5 text-xs font-bold text-[#d6deeb] bg-[#011627] border border-[#1d3b53] hover:border-[#2b5475] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7fdbca]/30 focus:border-[#7fdbca] transition shadow-2xs"
+                  className="appearance-none pl-3 pr-8 py-1.5 text-xs font-bold text-[var(--text-primary)] bg-[var(--bg-base)] border border-[var(--border)] hover:border-[var(--border-hover)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)] transition shadow-2xs"
                 >
                   <option value={getCurrentMonthKey()}>
                     This Month ({formatMonthLabel(getCurrentMonthKey())})
@@ -252,18 +252,18 @@ export default function ExpenseList({
                       </option>
                     ))}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#7f97b2] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
             {/* Type Filter Pills */}
-            <div className="flex items-center gap-1 bg-[#011627] p-1 rounded-lg text-xs font-semibold border border-[#1d3b53] overflow-x-auto max-w-full scrollbar-none">
+            <div className="flex items-center gap-1 bg-[var(--bg-base)] p-1 rounded-lg text-xs font-semibold border border-[var(--border)] overflow-x-auto max-w-full scrollbar-none">
               <button
                 onClick={() => setActiveTab('all')}
                 className={`px-3 py-1 rounded-md transition font-bold ${
                   activeTab === 'all'
-                    ? 'bg-[#0b253a] text-[#7fdbca] shadow-2xs border border-[#1d3b53]'
-                    : 'text-[#7f97b2] hover:text-[#d6deeb]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-2xs border border-[var(--border)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 All ({expenses.length + settlements.length})
@@ -272,8 +272,8 @@ export default function ExpenseList({
                 onClick={() => setActiveTab('expenses')}
                 className={`px-3 py-1 rounded-md transition font-bold ${
                   activeTab === 'expenses'
-                    ? 'bg-[#0b253a] text-[#7fdbca] shadow-2xs border border-[#1d3b53]'
-                    : 'text-[#7f97b2] hover:text-[#d6deeb]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-2xs border border-[var(--border)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Expenses ({expenses.length})
@@ -282,8 +282,8 @@ export default function ExpenseList({
                 onClick={() => setActiveTab('settlements')}
                 className={`px-3 py-1 rounded-md transition font-bold ${
                   activeTab === 'settlements'
-                    ? 'bg-[#0b253a] text-[#7fdbca] shadow-2xs border border-[#1d3b53]'
-                    : 'text-[#7f97b2] hover:text-[#d6deeb]'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-2xs border border-[var(--border)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Settlements ({settlements.length})
@@ -305,20 +305,20 @@ export default function ExpenseList({
         </div>
       ) : (
         /* Monthly Grouped List Feed */
-        <div className="divide-y divide-[#1d3b53] max-h-[560px] overflow-y-auto">
+        <div className="divide-y divide-[var(--border)] max-h-[560px] overflow-y-auto">
         {monthlyGroups.length === 0 ? (
-          <div className="py-14 text-center text-[#5f7e97]">
-            <Receipt className="w-10 h-10 mx-auto mb-2 opacity-40 text-[#7f97b2]" />
-            <p className="text-sm font-semibold text-[#7f97b2]">
+          <div className="py-14 text-center text-[var(--text-dimmer)]">
+            <Receipt className="w-10 h-10 mx-auto mb-2 opacity-40 text-[var(--text-muted)]" />
+            <p className="text-sm font-semibold text-[var(--text-muted)]">
               No activity for {formatMonthLabel(selectedMonth)}
             </p>
-            <p className="text-xs text-[#5f7e97] mt-1">
+            <p className="text-xs text-[var(--text-dimmer)] mt-1">
               {selectedMonth !== 'all' ? (
                 <span>
                   No expenses or settlements recorded this month.{' '}
                   <button
                     onClick={() => setSelectedMonth('all')}
-                    className="text-[#7fdbca] font-bold hover:underline ml-1"
+                    className="text-[var(--accent)] font-bold hover:underline ml-1"
                   >
                     View All Months
                   </button>
@@ -330,15 +330,15 @@ export default function ExpenseList({
           </div>
         ) : (
           monthlyGroups.map((group) => (
-            <div key={group.monthKey} className="divide-y divide-[#1d3b53]">
+            <div key={group.monthKey} className="divide-y divide-[var(--border)]">
               {/* Monthly Section Header */}
-              <div className="sticky top-0 z-10 px-5 py-2.5 bg-[#071c2f]/95 backdrop-blur-xs flex items-center justify-between border-y border-[#1d3b53]">
+              <div className="sticky top-0 z-10 px-5 py-2.5 bg-[var(--bg-deep)]/95 backdrop-blur-xs flex items-center justify-between border-y border-[var(--border)]">
                 <div className="flex items-center gap-2">
-                  <Calendar className="w-3.5 h-3.5 text-[#7fdbca]" />
-                  <span className="text-xs font-black uppercase tracking-wider text-[#ffffff]">
+                  <Calendar className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span className="text-xs font-black uppercase tracking-wider text-[var(--text-bright)]">
                     {group.label}
                   </span>
-                  <span className="text-[11px] text-[#7f97b2] font-medium">
+                  <span className="text-[11px] text-[var(--text-muted)] font-medium">
                     ({group.items.length} {group.items.length === 1 ? 'record' : 'records'})
                   </span>
                 </div>
@@ -354,16 +354,16 @@ export default function ExpenseList({
                       className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[#0f2d45]/70 active:bg-[#0f2d45] transition flex items-center justify-between gap-3 cursor-pointer group"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#22da6e]/15 text-[#22da6e] flex items-center justify-center shrink-0 border border-[#22da6e]/30 group-hover:scale-105 transition-transform">
+                        <div className="w-8 h-8 rounded-lg bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center shrink-0 border border-[var(--positive)]/30 group-hover:scale-105 transition-transform">
                           <CheckCircle className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <span className="font-bold text-[#ffffff] text-xs sm:text-sm truncate group-hover:text-[#7fdbca] transition-colors block">
+                          <span className="font-bold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors block">
                             {item.payer?.name} paid {item.receiver?.name}
                           </span>
-                          <div className="flex items-center gap-2 text-[11px] text-[#7f97b2] mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5">
                             <span className="flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-[#5f7e97]" />
+                              <Calendar className="w-3 h-3 text-[var(--text-dimmer)]" />
                               {formatShortDate(item.date)}
                             </span>
                           </div>
@@ -372,10 +372,10 @@ export default function ExpenseList({
 
                       <div className="text-right shrink-0">
                         <div className="flex items-baseline justify-end gap-1">
-                          <span className="font-black text-[#22da6e] text-sm sm:text-base">
+                          <span className="font-black text-[var(--positive)] text-sm sm:text-base">
                             {formatNumber(item.amount)}
                           </span>
-                          <span className="text-[11px] font-bold text-[#22da6e]/80">
+                          <span className="text-[11px] font-bold text-[var(--positive)]/80">
                             Ks
                           </span>
                         </div>
@@ -396,27 +396,27 @@ export default function ExpenseList({
                     className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[#0f2d45]/70 active:bg-[#0f2d45] transition flex items-center justify-between gap-3 cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-[#13344f] text-[#82aaff] flex items-center justify-center shrink-0 group-hover:bg-[#1d3b53] group-hover:scale-105 border border-[#1d3b53] transition">
+                      <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-[var(--accent-blue)] flex items-center justify-center shrink-0 group-hover:bg-[var(--border)] group-hover:scale-105 border border-[var(--border)] transition">
                         <IconComponent className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <span className="font-bold text-[#ffffff] text-xs sm:text-sm truncate group-hover:text-[#7fdbca] transition-colors block">
+                        <span className="font-bold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors block">
                           {item.title}
                         </span>
 
-                        <div className="flex items-center gap-2 sm:gap-3 text-[11px] text-[#7f97b2] mt-0.5 flex-wrap">
+                        <div className="flex items-center gap-2 sm:gap-3 text-[11px] text-[var(--text-muted)] mt-0.5 flex-wrap">
                           <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-[#5f7e97]" />
+                            <Calendar className="w-3 h-3 text-[var(--text-dimmer)]" />
                             {formatShortDate(item.date)}
                           </span>
                           <span>
                             Paid by{' '}
-                            <strong className="text-[#d6deeb] font-semibold">
+                            <strong className="text-[var(--text-primary)] font-semibold">
                               {isPayerMe ? 'You' : item.paidBy?.name}
                             </strong>
                           </span>
-                          <span className="flex items-center gap-1 text-[#7f97b2]">
-                            <Users className="w-3 h-3 text-[#5f7e97]" />
+                          <span className="flex items-center gap-1 text-[var(--text-muted)]">
+                            <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
                             Split {splitCount} ways ({formatNumber(item.amount / splitCount)} Ks ea)
                           </span>
                         </div>
@@ -426,10 +426,10 @@ export default function ExpenseList({
                     <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                       <div className="text-right">
                         <div className="flex items-baseline justify-end gap-1">
-                          <span className="font-black text-[#ffffff] text-sm sm:text-base">
+                          <span className="font-black text-[var(--text-bright)] text-sm sm:text-base">
                             {formatNumber(item.amount)}
                           </span>
-                          <span className="text-[11px] font-bold text-[#7f97b2]">
+                          <span className="text-[11px] font-bold text-[var(--text-muted)]">
                             Ks
                           </span>
                         </div>
@@ -441,7 +441,7 @@ export default function ExpenseList({
                           handleDeleteExpense(item._id, item.title);
                         }}
                         disabled={deletingId === item._id}
-                        className="p-1.5 text-[#5f7e97] hover:text-[#ff5874] hover:bg-[#ff5874]/15 rounded-md transition opacity-60 group-hover:opacity-100"
+                        className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition opacity-60 group-hover:opacity-100"
                         title="Delete expense"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

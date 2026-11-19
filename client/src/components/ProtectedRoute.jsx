@@ -7,10 +7,10 @@ export default function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#011627]">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-base)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-[#7fdbca] border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-[#7f97b2] font-medium text-sm">Loading WeShare...</p>
+          <div className="w-10 h-10 border-4 border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-[var(--text-muted)] font-medium text-sm">Loading ShareTone...</p>
         </div>
       </div>
     );

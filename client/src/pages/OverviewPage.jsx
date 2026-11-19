@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatNumber } from '../utils/format';
@@ -47,36 +47,36 @@ export default function OverviewPage() {
   const totalSettlementsCount = balances?.totalSettlementsCount || settlements.length;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in text-[#d6deeb]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in text-[var(--text-primary)]">
       {/* Top Navigation Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#1d3b53]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#82aaff]/15 text-[#82aaff] flex items-center justify-center border border-[#82aaff]/30">
+            <div className="w-9 h-9 rounded-lg bg-[var(--accent-blue)]/15 text-[var(--accent-blue)] flex items-center justify-center border border-[var(--accent-blue)]/30">
               <BarChart3 className="w-5 h-5 stroke-[2.25]" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#ffffff] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-bright)] tracking-tight">
               Household Overview
             </h1>
             <button
               onClick={handleRefresh}
-              className={`p-1.5 text-[#7f97b2] hover:text-[#7fdbca] rounded-lg hover:bg-[#0b253a] transition ${
-                refreshing ? 'animate-spin text-[#7fdbca]' : ''
+              className={`p-1.5 text-[var(--text-muted)] hover:text-[var(--accent)] rounded-lg hover:bg-[var(--bg-surface)] transition ${
+                refreshing ? 'animate-spin text-[var(--accent)]' : ''
               }`}
               title="Refresh overview"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-xs sm:text-sm text-[#7f97b2]">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
             Comprehensive financial breakdown & out-of-pocket spending per flatmate
           </p>
         </div>
       </div>
 
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#7f97b2]">
-          <Loader2 className="w-8 h-8 animate-spin text-[#7fdbca]" />
+        <div className="py-20 flex flex-col items-center justify-center gap-3 text-[var(--text-muted)]">
+          <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)]" />
           <p className="text-sm font-semibold">Loading household statistics...</p>
         </div>
       ) : (
@@ -84,67 +84,67 @@ export default function OverviewPage() {
           {/* Top 3 Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             {/* Card 1: Total Group Spend */}
-            <div className="bg-[#0b253a] rounded-lg p-6 border border-[#1d3b53] shadow-xs relative overflow-hidden">
+            <div className="bg-[var(--bg-surface)] rounded-lg p-6 border border-[var(--border)] shadow-xs relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7f97b2]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Total Group Spending
                 </span>
-                <div className="w-9 h-9 rounded-lg bg-[#7fdbca]/15 text-[#7fdbca] flex items-center justify-center border border-[#7fdbca]/30">
+                <div className="w-9 h-9 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/30">
                   <BarChart3 className="w-5 h-5 stroke-[2.25]" />
                 </div>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
-                <span className="text-2xl font-black text-[#7fdbca] tracking-tight">
+                <span className="text-2xl font-black text-[var(--accent)] tracking-tight">
                   {formatNumber(totalSpend)}
                 </span>
-                <span className="text-xs font-bold text-[#7fdbca]/80 ml-1">
+                <span className="text-xs font-bold text-[var(--accent)]/80 ml-1">
                   Ks
                 </span>
               </div>
-              <p className="text-xs text-[#7f97b2] mt-1.5">Across all logged roommate expenses</p>
+              <p className="text-xs text-[var(--text-muted)] mt-1.5">Across all logged roommate expenses</p>
             </div>
 
             {/* Card 2: Total Logged Expenses */}
-            <div className="bg-[#0b253a] rounded-lg p-6 border border-[#1d3b53] shadow-xs">
+            <div className="bg-[var(--bg-surface)] rounded-lg p-6 border border-[var(--border)] shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7f97b2]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Logged Expenses
                 </span>
-                <div className="w-9 h-9 rounded-lg bg-[#82aaff]/15 text-[#82aaff] flex items-center justify-center border border-[#82aaff]/30">
+                <div className="w-9 h-9 rounded-lg bg-[var(--accent-blue)]/15 text-[var(--accent-blue)] flex items-center justify-center border border-[var(--accent-blue)]/30">
                   <Receipt className="w-5 h-5 stroke-[2.25]" />
                 </div>
               </div>
               <div className="mt-3">
-                <span className="text-2xl font-black text-[#ffffff] tracking-tight">
+                <span className="text-2xl font-black text-[var(--text-bright)] tracking-tight">
                   {totalExpensesCount}
                 </span>
               </div>
-              <p className="text-xs text-[#7f97b2] mt-1.5">Shared transactions recorded</p>
+              <p className="text-xs text-[var(--text-muted)] mt-1.5">Shared transactions recorded</p>
             </div>
 
             {/* Card 3: Settlements Made */}
-            <div className="bg-[#0b253a] rounded-lg p-6 border border-[#1d3b53] shadow-xs">
+            <div className="bg-[var(--bg-surface)] rounded-lg p-6 border border-[var(--border)] shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7f97b2]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Settlements Made
                 </span>
-                <div className="w-9 h-9 rounded-lg bg-[#22da6e]/15 text-[#22da6e] flex items-center justify-center border border-[#22da6e]/30">
+                <div className="w-9 h-9 rounded-lg bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center border border-[var(--positive)]/30">
                   <CheckCircle className="w-5 h-5 stroke-[2.25]" />
                 </div>
               </div>
               <div className="mt-3">
-                <span className="text-2xl font-black text-[#22da6e] tracking-tight">
+                <span className="text-2xl font-black text-[var(--positive)] tracking-tight">
                   {totalSettlementsCount}
                 </span>
               </div>
-              <p className="text-xs text-[#7f97b2] mt-1.5">Debts squared away between flatmates</p>
+              <p className="text-xs text-[var(--text-muted)] mt-1.5">Debts squared away between flatmates</p>
             </div>
           </div>
 
           {/* Detailed Section: Spent by Each Person */}
-          <div className="bg-[#0b253a] rounded-lg p-4 sm:p-5 border border-[#1d3b53] shadow-sm space-y-3">
-            <div className="pb-2.5 border-b border-[#1d3b53]">
-              <h2 className="text-base sm:text-lg font-bold text-[#ffffff]">Spent by Each Person</h2>
+          <div className="bg-[var(--bg-surface)] rounded-lg p-4 sm:p-5 border border-[var(--border)] shadow-sm space-y-3">
+            <div className="pb-2.5 border-b border-[var(--border)]">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-bright)]">Spent by Each Person</h2>
             </div>
 
             <div className="space-y-2.5 pt-0.5">
@@ -158,46 +158,46 @@ export default function OverviewPage() {
                 return (
                   <div
                     key={`page-spend-${member._id}`}
-                    className="px-3 py-2 sm:px-3.5 sm:py-2.5 bg-[#071c2f]/70 rounded-lg border border-[#1d3b53]/80 space-y-1.5 shadow-2xs hover:border-[#2b5475] transition"
+                    className="px-3 py-2 sm:px-3.5 sm:py-2.5 bg-[var(--bg-deep)]/70 rounded-lg border border-[var(--border)]/80 space-y-1.5 shadow-2xs hover:border-[var(--border-hover)] transition"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 sm:gap-2.5">
                         <div
-                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[#011627] text-[10px] sm:text-xs font-black shadow-xs ring-1 ring-[#1d3b53]"
-                          style={{ backgroundColor: member.avatarColor || '#7fdbca' }}
+                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[var(--on-accent)] text-[10px] sm:text-xs font-black shadow-xs ring-1 ring-[var(--border)]"
+                          style={{ backgroundColor: member.avatarColor || 'var(--accent)' }}
                         >
                           {member.name.charAt(0)}
                         </div>
                         <div>
-                          <p className="text-xs sm:text-sm font-bold text-[#ffffff] leading-tight">
+                          <p className="text-xs sm:text-sm font-bold text-[var(--text-bright)] leading-tight">
                             {member.name} {isMe ? '(You)' : ''}
                           </p>
-                          <p className="text-[10px] sm:text-[11px] text-[#5f7e97] leading-tight mt-0.5">{member.email}</p>
+                          <p className="text-[10px] sm:text-[11px] text-[var(--text-dimmer)] leading-tight mt-0.5">{member.email}</p>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
                         <div className="flex items-baseline justify-end gap-1">
-                          <span className="font-extrabold text-[#ffffff] text-xs sm:text-sm">
+                          <span className="font-extrabold text-[var(--text-bright)] text-xs sm:text-sm">
                             {formatNumber(memberSpend)}
                           </span>
-                          <span className="text-[10px] font-bold text-[#7f97b2]">
+                          <span className="text-[10px] font-bold text-[var(--text-muted)]">
                             Ks
                           </span>
                         </div>
-                        <span className="text-[10px] sm:text-[11px] text-[#7f97b2] font-semibold block leading-tight mt-0.5">
+                        <span className="text-[10px] sm:text-[11px] text-[var(--text-muted)] font-semibold block leading-tight mt-0.5">
                           {pct}% of household total
                         </span>
                       </div>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="w-full h-1 bg-[#011627] rounded-full overflow-hidden border border-[#1d3b53]/40">
+                    <div className="w-full h-1 bg-[var(--bg-base)] rounded-full overflow-hidden border border-[var(--border)]/40">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${pct}%`,
-                          backgroundColor: member.avatarColor || '#7fdbca',
+                          backgroundColor: member.avatarColor || 'var(--accent)',
                         }}
                       />
                     </div>

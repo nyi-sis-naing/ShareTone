@@ -1,4 +1,4 @@
-import { formatNumber } from '../utils/format';
+﻿import { formatNumber } from '../utils/format';
 
 export default function PairwiseCard({ pair, currentUser }) {
   const { userA, userB, amount, status, debtor } = pair;
@@ -9,22 +9,22 @@ export default function PairwiseCard({ pair, currentUser }) {
   const isMeInvolved = isUserA || isUserB;
 
   let roleType = 'settled';
-  let badgeColor = 'border-[#7fdbca]/50 text-[#7fdbca] bg-transparent';
-  let amountColor = 'text-[#7fdbca]';
+  let badgeColor = 'border-[var(--accent)]/50 text-[var(--accent)] bg-transparent';
+  let amountColor = 'text-[var(--accent)]';
 
   if (status === 'settled') {
     roleType = 'settled';
-    badgeColor = 'border-[#22da6e]/50 text-[#22da6e] bg-transparent';
-    amountColor = 'text-[#22da6e]';
+    badgeColor = 'border-[var(--positive)]/50 text-[var(--positive)] bg-transparent';
+    amountColor = 'text-[var(--positive)]';
   } else if (isMeInvolved) {
     if (debtor?._id === currentUserId) {
       roleType = 'i_owe';
-      badgeColor = 'border-[#ff5874]/50 text-[#ff5874] bg-transparent';
-      amountColor = 'text-[#ff5874]';
+      badgeColor = 'border-[var(--negative)]/50 text-[var(--negative)] bg-transparent';
+      amountColor = 'text-[var(--negative)]';
     } else {
       roleType = 'i_am_owed';
-      badgeColor = 'border-[#22da6e]/50 text-[#22da6e] bg-transparent';
-      amountColor = 'text-[#22da6e]';
+      badgeColor = 'border-[var(--positive)]/50 text-[var(--positive)] bg-transparent';
+      amountColor = 'text-[var(--positive)]';
     }
   } else {
     roleType = 'third_party';
@@ -33,17 +33,17 @@ export default function PairwiseCard({ pair, currentUser }) {
   }
 
   return (
-    <div className="bg-[#0b253a] rounded-lg p-5 shadow-sm border border-[#1d3b53] hover:border-[#234d70] hover:shadow-lg hover:shadow-[#011627]/50 transition-all flex flex-col justify-between relative overflow-hidden group">
+    <div className="bg-[var(--bg-surface)] rounded-lg p-5 shadow-sm border border-[var(--border)] hover:border-[#234d70] hover:shadow-lg hover:shadow-[var(--bg-base)]/50 transition-all flex flex-col justify-between relative overflow-hidden group">
       {/* Top accent line */}
       <div
         className={`absolute top-0 left-0 right-0 h-1.5 ${
           roleType === 'i_am_owed'
-            ? 'bg-[#22da6e]'
+            ? 'bg-[var(--positive)]'
             : roleType === 'i_owe'
-            ? 'bg-[#ff5874]'
+            ? 'bg-[var(--negative)]'
             : roleType === 'third_party'
             ? 'bg-[#ecc48d]'
-            : 'bg-[#1d3b53]'
+            : 'bg-[var(--border)]'
         }`}
       />
 
@@ -53,17 +53,17 @@ export default function PairwiseCard({ pair, currentUser }) {
           <div className="flex items-center gap-2">
             {/* User A Avatar */}
             <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[#011627] text-xs font-black shadow-sm ring-1 ring-[#1d3b53]"
-              style={{ backgroundColor: userA.avatarColor || '#82aaff' }}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--on-accent)] text-xs font-black shadow-sm ring-1 ring-[var(--border)]"
+              style={{ backgroundColor: userA.avatarColor || 'var(--accent-blue)' }}
               title={userA.name}
             >
               {userA.name.charAt(0).toUpperCase()}
             </div>
-            <span className="text-xs font-semibold text-[#5f7e97]">&</span>
+            <span className="text-xs font-semibold text-[var(--text-dimmer)]">&</span>
             {/* User B Avatar */}
             <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[#011627] text-xs font-black shadow-sm ring-1 ring-[#1d3b53]"
-              style={{ backgroundColor: userB.avatarColor || '#7fdbca' }}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--on-accent)] text-xs font-black shadow-sm ring-1 ring-[var(--border)]"
+              style={{ backgroundColor: userB.avatarColor || 'var(--accent)' }}
               title={userB.name}
             >
               {userB.name.charAt(0).toUpperCase()}
@@ -85,7 +85,7 @@ export default function PairwiseCard({ pair, currentUser }) {
         </div>
 
         {/* Pair Description */}
-        <h3 className="font-bold text-[#ffffff] text-sm mb-1 tracking-tight">
+        <h3 className="font-bold text-[var(--text-bright)] text-sm mb-1 tracking-tight">
           {userA.name} & {userB.name}
         </h3>
 

@@ -1,53 +1,81 @@
 @import "tailwindcss";
 
+/* ─── DESIGN TOKENS ─────────────────────────────────────────────────────── */
+
+/* Dark Mode — Night Owl (default) */
+:root {
+  --bg-base:       #011627;
+  --bg-surface:    #0b253a;
+  --bg-elevated:   #13344f;
+  --bg-deep:       #071c2f;
+  --bg-deeper:     #051726;
+  --border:        #1d3b53;
+  --border-hover:  #2b5475;
+  --text-primary:  #d6deeb;
+  --text-bright:   #ffffff;
+  --text-muted:    #7f97b2;
+  --text-dimmer:   #5f7e97;
+  --accent:        #7fdbca;
+  --accent-blue:   #82aaff;
+  --accent-purple: #c792ea;
+  --positive:      #22da6e;
+  --negative:      #ff5874;
+  --on-accent:     #011627;
+}
+
+/* Light Mode — Warm Parchment */
+[data-theme="light"] {
+  --bg-base:       #F5F0E8;
+  --bg-surface:    #FFFFFF;
+  --bg-elevated:   #F0EBE2;
+  --bg-deep:       #FDFAF5;
+  --bg-deeper:     #EDE7DC;
+  --border:        #DDD5C8;
+  --border-hover:  #C5BAB0;
+  --text-primary:  #0D2137;
+  --text-bright:   #0D2137;
+  --text-muted:    #4A6272;
+  --text-dimmer:   #6B8292;
+  --accent:        #0A7B6C;
+  --accent-blue:   #2563EB;
+  --accent-purple: #7C3AED;
+  --positive:      #1A8A4A;
+  --negative:      #C4324A;
+  --on-accent:     #FFFFFF;
+}
+
+/* ─── BASE ───────────────────────────────────────────────────────────────── */
+
 @layer base {
   body {
-    background-color: #011627;
-    color: #d6deeb;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
+
+/* ─── ANIMATIONS ─────────────────────────────────────────────────────────── */
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
 .animate-fade-in {
   animation: fadeIn 0.25s ease-out forwards;
 }
 
 @keyframes slideRight {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
 }
-
 .animate-slide-right {
   animation: slideRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Night Owl custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #011627;
-}
-::-webkit-scrollbar-thumb {
-  background: #1d3b53;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #2b5475;
-}
+/* ─── SCROLLBAR ──────────────────────────────────────────────────────────── */
+
+::-webkit-scrollbar       { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }

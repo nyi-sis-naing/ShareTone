@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PairwiseCard from '../components/PairwiseCard';
@@ -68,25 +68,25 @@ export default function Dashboard() {
   const pairs = balances?.pairs || [];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in text-[#d6deeb]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in text-[var(--text-primary)]">
       {/* Hero / Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#ffffff] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-bright)] tracking-tight">
               Household Balances
             </h1>
             <button
               onClick={handleRefresh}
-              className={`p-1.5 text-[#7f97b2] hover:text-[#7fdbca] rounded-lg hover:bg-[#0b253a] transition ${
-                refreshing ? 'animate-spin text-[#7fdbca]' : ''
+              className={`p-1.5 text-[var(--text-muted)] hover:text-[var(--accent)] rounded-lg hover:bg-[var(--bg-surface)] transition ${
+                refreshing ? 'animate-spin text-[var(--accent)]' : ''
               }`}
               title="Refresh balances"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-sm text-[#7f97b2] mt-1">
+          <p className="text-sm text-[var(--text-muted)] mt-1">
             Real-time pairwise debt tracking for your 3-roommate home
           </p>
         </div>
@@ -95,14 +95,14 @@ export default function Dashboard() {
         <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
           <button
             onClick={handleGeneralSettle}
-            className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-[#0b253a] hover:bg-[#13344f] active:bg-[#13344f] text-[#d6deeb] text-sm font-bold rounded-lg border border-[#1d3b53] hover:border-[#2b5475] transition flex items-center gap-2 shadow-xs"
+            className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-sm font-bold rounded-lg border border-[var(--border)] hover:border-[var(--border-hover)] transition flex items-center gap-2 shadow-xs"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#22da6e]" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--positive)]" />
             <span>Settle Up</span>
           </button>
           <button
             onClick={() => setIsAddExpenseOpen(true)}
-            className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-[#7fdbca] hover:bg-[#7fdbca]/90 active:bg-[#68c9b8] text-[#011627] text-sm font-black rounded-lg shadow-md shadow-[#7fdbca]/20 transition flex items-center gap-2 hover:scale-[1.02]"
+            className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)]/90 active:bg-[#68c9b8] text-[var(--on-accent)] text-sm font-black rounded-lg shadow-md shadow-[var(--accent)]/20 transition flex items-center gap-2 hover:scale-[1.02]"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>Add Expense</span>
@@ -113,18 +113,18 @@ export default function Dashboard() {
       {/* Net Summary Cards Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Your Net Position */}
-        <div className="bg-[#0b253a] rounded-lg p-5 border border-[#1d3b53] shadow-xs relative overflow-hidden">
+        <div className="bg-[var(--bg-surface)] rounded-lg p-5 border border-[var(--border)] shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#7f97b2]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Your Net Position
             </span>
             <div
               className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                 mySummary.netBalance > 0
-                  ? 'bg-[#22da6e]/15 text-[#22da6e]'
+                  ? 'bg-[var(--positive)]/15 text-[var(--positive)]'
                   : mySummary.netBalance < 0
-                  ? 'bg-[#ff5874]/15 text-[#ff5874]'
-                  : 'bg-[#13344f] text-[#7fdbca]'
+                  ? 'bg-[var(--negative)]/15 text-[var(--negative)]'
+                  : 'bg-[var(--bg-elevated)] text-[var(--accent)]'
               }`}
             >
               <ShieldCheck className="w-4 h-4 stroke-[2]" />
@@ -134,10 +134,10 @@ export default function Dashboard() {
             <span
               className={`text-2xl font-black tracking-tight ${
                 mySummary.netBalance > 0
-                  ? 'text-[#22da6e]'
+                  ? 'text-[var(--positive)]'
                   : mySummary.netBalance < 0
-                  ? 'text-[#ff5874]'
-                  : 'text-[#d6deeb]'
+                  ? 'text-[var(--negative)]'
+                  : 'text-[var(--text-primary)]'
               }`}
             >
               {formatSignedNumber(mySummary.netBalance)}
@@ -145,16 +145,16 @@ export default function Dashboard() {
             <span
               className={`text-xs font-bold ml-1 ${
                 mySummary.netBalance > 0
-                  ? 'text-[#22da6e]/80'
+                  ? 'text-[var(--positive)]/80'
                   : mySummary.netBalance < 0
-                  ? 'text-[#ff5874]/80'
-                  : 'text-[#7f97b2]'
+                  ? 'text-[var(--negative)]/80'
+                  : 'text-[var(--text-muted)]'
               }`}
             >
               Ks
             </span>
           </div>
-          <p className="text-xs text-[#7f97b2] mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             {mySummary.netBalance > 0
               ? 'You are owed money overall'
               : mySummary.netBalance < 0
@@ -164,45 +164,45 @@ export default function Dashboard() {
         </div>
 
         {/* Card 2: You are Owed */}
-        <div className="bg-[#0b253a] rounded-lg p-5 border border-[#1d3b53] shadow-xs">
+        <div className="bg-[var(--bg-surface)] rounded-lg p-5 border border-[var(--border)] shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#7f97b2]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
               You are Owed
             </span>
-            <div className="w-8 h-8 rounded-lg bg-[#22da6e]/15 text-[#22da6e] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center">
               <ArrowDownLeft className="w-4 h-4 stroke-[2]" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-1">
-            <span className="text-2xl font-black tracking-tight text-[#22da6e]">
+            <span className="text-2xl font-black tracking-tight text-[var(--positive)]">
               +{formatNumber(mySummary.totalOwed)}
             </span>
-            <span className="text-xs font-bold text-[#22da6e]/80 ml-1">
+            <span className="text-xs font-bold text-[var(--positive)]/80 ml-1">
               Ks
             </span>
           </div>
-          <p className="text-xs text-[#7f97b2] mt-1">From roommate shares</p>
+          <p className="text-xs text-[var(--text-muted)] mt-1">From roommate shares</p>
         </div>
 
         {/* Card 3: You Owe */}
-        <div className="bg-[#0b253a] rounded-lg p-5 border border-[#1d3b53] shadow-xs">
+        <div className="bg-[var(--bg-surface)] rounded-lg p-5 border border-[var(--border)] shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#7f97b2]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
               You Owe
             </span>
-            <div className="w-8 h-8 rounded-lg bg-[#ff5874]/15 text-[#ff5874] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[var(--negative)]/15 text-[var(--negative)] flex items-center justify-center">
               <ArrowUpRight className="w-4 h-4 stroke-[2]" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-1">
-            <span className="text-2xl font-black tracking-tight text-[#ff5874]">
+            <span className="text-2xl font-black tracking-tight text-[var(--negative)]">
               -{formatNumber(mySummary.totalOwe)}
             </span>
-            <span className="text-xs font-bold text-[#ff5874]/80 ml-1">
+            <span className="text-xs font-bold text-[var(--negative)]/80 ml-1">
               Ks
             </span>
           </div>
-          <p className="text-xs text-[#7f97b2] mt-1">To other roommates</p>
+          <p className="text-xs text-[var(--text-muted)] mt-1">To other roommates</p>
         </div>
       </div>
 
@@ -210,11 +210,11 @@ export default function Dashboard() {
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-black text-[#ffffff] tracking-tight flex items-center gap-2">
-              <ArrowLeftRight className="w-4 h-4 text-[#7fdbca] stroke-[2.25]" />
+            <h2 className="text-lg font-black text-[var(--text-bright)] tracking-tight flex items-center gap-2">
+              <ArrowLeftRight className="w-4 h-4 text-[var(--accent)] stroke-[2.25]" />
               <span>Exact Pairwise Balances</span>
             </h2>
-            <p className="text-xs text-[#7f97b2]">
+            <p className="text-xs text-[var(--text-muted)]">
               Direct debt relationship between each pair of roommates
             </p>
           </div>
@@ -230,7 +230,7 @@ export default function Dashboard() {
               />
             ))
           ) : (
-            <div className="col-span-3 py-12 text-center bg-[#0b253a] rounded-lg border border-[#1d3b53] text-[#7f97b2]">
+            <div className="col-span-3 py-12 text-center bg-[var(--bg-surface)] rounded-lg border border-[var(--border)] text-[var(--text-muted)]">
               <p className="text-sm font-semibold">Loading pairwise balances...</p>
             </div>
           )}

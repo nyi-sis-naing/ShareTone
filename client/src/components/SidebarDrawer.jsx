@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
 import {
   X,
@@ -16,6 +17,7 @@ import { formatMMK, formatSignedMMK } from '../utils/format';
 
 export default function SidebarDrawer({ isOpen, onClose }) {
   const { user, logout } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -70,29 +72,36 @@ export default function SidebarDrawer({ isOpen, onClose }) {
   const isCurrent = (path) => location.pathname === path;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] overflow-hidden text-[#d6deeb]">
+    <div className="fixed inset-0 z-[9999] overflow-hidden text-[var(--text-primary)]">
       {/* Dark frosted backdrop */}
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-[#011627]/80 backdrop-blur-xs transition-opacity animate-fade-in"
+        className="fixed inset-0 bg-[var(--bg-base)]/80 backdrop-blur-xs transition-opacity animate-fade-in"
       />
 
       {/* Slide-out Sidebar Drawer */}
       <aside className="fixed inset-y-0 left-0 max-w-full flex z-[10000]">
-        <div className="w-80 max-w-[85vw] h-full bg-[#071c2f] border-r border-[#1d3b53] shadow-2xl flex flex-col justify-between overflow-y-auto animate-slide-right">
+        <div className="w-80 max-w-[85vw] h-full bg-[var(--bg-deep)] border-r border-[var(--border)] shadow-2xl flex flex-col justify-between overflow-y-auto animate-slide-right">
           {/* Top Section */}
           <div className="p-5 space-y-5">
             {/* Drawer Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#1d3b53]">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-[#7fdbca] to-[#82aaff] flex items-center justify-center text-[#011627] font-black shadow-md shadow-[#7fdbca]/10">
-                  <ArrowLeftRight className="w-5 h-5 stroke-[2.25]" />
+                <div className="w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center shadow-md shadow-[var(--accent)]/10 bg-[var(--bg-surface)] border border-[var(--border)]">
+                  <img
+                    src={theme === 'dark' ? '/DarkLogo.svg' : '/LightLogo.svg'}
+                    alt="ShareTone Logo"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.src = theme === 'dark' ? '/ShareToneDarklogo.jpg' : '/ShareToneLightLogo.jpg';
+                    }}
+                  />
                 </div>
                 <div>
-                  <span className="font-extrabold text-lg tracking-tight bg-gradient-to-r from-[#7fdbca] via-[#82aaff] to-[#c792ea] bg-clip-text text-transparent">
-                    WeShare
+                  <span className="font-extrabold text-lg tracking-tight bg-gradient-to-r from-[var(--accent)] via-[var(--accent-blue)] to-[var(--accent-purple)] bg-clip-text text-transparent">
+                    ShareTone
                   </span>
-                  <span className="block text-[10px] font-bold text-[#7f97b2] uppercase tracking-wider">
+                  <span className="block text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
                     Dashboard Menu
                   </span>
                 </div>
@@ -100,7 +109,7 @@ export default function SidebarDrawer({ isOpen, onClose }) {
 
               <button
                 onClick={onClose}
-                className="p-1.5 text-[#7f97b2] hover:text-[#ffffff] hover:bg-[#0b253a] rounded-lg transition"
+                className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-bright)] hover:bg-[var(--bg-surface)] rounded-lg transition"
                 title="Close menu"
               >
                 <X className="w-5 h-5" />
@@ -109,34 +118,34 @@ export default function SidebarDrawer({ isOpen, onClose }) {
 
             {/* User Profile Card */}
             {user && (
-              <div className="p-3.5 bg-[#0b253a] rounded-lg border border-[#1d3b53] shadow-2xs space-y-2.5">
+              <div className="p-3.5 bg-[var(--bg-surface)] rounded-lg border border-[var(--border)] shadow-2xs space-y-2.5">
                 <div className="flex items-center gap-3">
                   <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center text-[#011627] text-sm font-black ring-2 ring-[#1d3b53] shadow-xs shrink-0"
+                    className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--on-accent)] text-sm font-black ring-2 ring-[var(--border)] shadow-xs shrink-0"
                     style={{ backgroundColor: user.avatarColor || '#3B82F6' }}
                   >
                     {user.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[#ffffff] truncate">
+                    <p className="text-sm font-bold text-[var(--text-bright)] truncate">
                       {user.name}
                     </p>
-                    <p className="text-xs text-[#7f97b2] truncate">
+                    <p className="text-xs text-[var(--text-muted)] truncate">
                       {user.email}
                     </p>
                   </div>
                 </div>
 
                 {/* Net position pill */}
-                <div className="pt-2 border-t border-[#1d3b53]/80 flex items-center justify-between text-xs">
-                  <span className="text-[#7f97b2] text-[11px] font-medium">Your Balance</span>
+                <div className="pt-2 border-t border-[var(--border)]/80 flex items-center justify-between text-xs">
+                  <span className="text-[var(--text-muted)] text-[11px] font-medium">Your Balance</span>
                   <span
                     className={`font-black px-2 py-0.5 rounded-lg border text-xs ${
                       netBalance > 0
-                        ? 'bg-[#22da6e]/15 text-[#22da6e] border-[#22da6e]/30'
+                        ? 'bg-[var(--positive)]/15 text-[var(--positive)] border-[var(--positive)]/30'
                         : netBalance < 0
-                        ? 'bg-[#ff5874]/15 text-[#ff5874] border-[#ff5874]/30'
-                        : 'bg-[#13344f] text-[#7fdbca] border-[#1d3b53]'
+                        ? 'bg-[var(--negative)]/15 text-[var(--negative)] border-[var(--negative)]/30'
+                        : 'bg-[var(--bg-elevated)] text-[var(--accent)] border-[var(--border)]'
                     }`}
                   >
                     {formatSignedMMK(netBalance)}
@@ -147,7 +156,7 @@ export default function SidebarDrawer({ isOpen, onClose }) {
 
             {/* Navigation Menu Links */}
             <div className="space-y-1.5 pt-1">
-              <span className="text-[11px] font-bold text-[#5f7e97] uppercase tracking-wider px-2 block">
+              <span className="text-[11px] font-bold text-[var(--text-dimmer)] uppercase tracking-wider px-2 block">
                 Pages
               </span>
 
@@ -156,8 +165,8 @@ export default function SidebarDrawer({ isOpen, onClose }) {
                 onClick={() => handleNav('/')}
                 className={`w-full flex items-center justify-between p-3 rounded-lg border text-xs font-bold transition group ${
                   isCurrent('/')
-                    ? 'bg-[#0b253a] border-[#7fdbca]/40 text-[#7fdbca] shadow-xs'
-                    : 'text-[#d6deeb] hover:bg-[#0b253a] hover:text-[#7fdbca] border-transparent hover:border-[#1d3b53]'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent)]/40 text-[var(--accent)] shadow-xs'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent)] border-transparent hover:border-[var(--border)]'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -165,7 +174,7 @@ export default function SidebarDrawer({ isOpen, onClose }) {
                   <span>Household Balances</span>
                 </div>
                 {isCurrent('/') && (
-                  <span className="text-[10px] font-black px-2 py-0.5 bg-[#7fdbca]/15 text-[#7fdbca] rounded-md border border-[#7fdbca]/25">
+                  <span className="text-[10px] font-black px-2 py-0.5 bg-[var(--accent)]/15 text-[var(--accent)] rounded-md border border-[var(--accent)]/25">
                     Current Page
                   </span>
                 )}
@@ -176,15 +185,15 @@ export default function SidebarDrawer({ isOpen, onClose }) {
                 onClick={() => handleNav('/history')}
                 className={`w-full flex items-center justify-between p-3 rounded-lg border text-xs font-bold transition group ${
                   isCurrent('/history')
-                    ? 'bg-[#0b253a] border-[#7fdbca]/40 text-[#7fdbca] shadow-xs'
-                    : 'text-[#d6deeb] hover:bg-[#0b253a] hover:text-[#7fdbca] border-transparent hover:border-[#1d3b53]'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent)]/40 text-[var(--accent)] shadow-xs'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent)] border-transparent hover:border-[var(--border)]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <History className="w-4 h-4 text-[#7f97b2] group-hover:text-[#7fdbca] transition" />
+                  <History className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent)] transition" />
                   <span>Activity History</span>
                 </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0b253a] text-[#7f97b2] border border-[#1d3b53] group-hover:border-[#7fdbca]/30 group-hover:text-[#7fdbca] transition">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border)] group-hover:border-[var(--accent)]/30 group-hover:text-[var(--accent)] transition">
                   {stats.expensesCount + stats.settlementsCount}
                 </span>
               </button>
@@ -194,15 +203,15 @@ export default function SidebarDrawer({ isOpen, onClose }) {
                 onClick={() => handleNav('/overview')}
                 className={`w-full flex items-center justify-between p-3 rounded-lg border text-xs font-bold transition group ${
                   isCurrent('/overview')
-                    ? 'bg-[#0b253a] border-[#82aaff]/40 text-[#82aaff] shadow-xs'
-                    : 'text-[#d6deeb] hover:bg-[#0b253a] hover:text-[#82aaff] border-transparent hover:border-[#1d3b53]'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent-blue)]/40 text-[var(--accent-blue)] shadow-xs'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-blue)] border-transparent hover:border-[var(--border)]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <BarChart3 className="w-4 h-4 text-[#7f97b2] group-hover:text-[#82aaff] transition" />
+                  <BarChart3 className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent-blue)] transition" />
                   <span>Household Overview</span>
                 </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0b253a] text-[#7f97b2] border border-[#1d3b53] group-hover:border-[#82aaff]/30 group-hover:text-[#82aaff] transition">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border)] group-hover:border-[var(--accent-blue)]/30 group-hover:text-[var(--accent-blue)] transition">
                   {formatMMK(totalSpend)}
                 </span>
               </button>
@@ -212,15 +221,15 @@ export default function SidebarDrawer({ isOpen, onClose }) {
                 onClick={() => handleNav('/roommates')}
                 className={`w-full flex items-center justify-between p-3 rounded-lg border text-xs font-bold transition group ${
                   isCurrent('/roommates')
-                    ? 'bg-[#0b253a] border-[#c792ea]/40 text-[#c792ea] shadow-xs'
-                    : 'text-[#d6deeb] hover:bg-[#0b253a] hover:text-[#c792ea] border-transparent hover:border-[#1d3b53]'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent-purple)]/40 text-[var(--accent-purple)] shadow-xs'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-purple)] border-transparent hover:border-[var(--border)]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <Users className="w-4 h-4 text-[#7f97b2] group-hover:text-[#c792ea] transition" />
+                  <Users className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent-purple)] transition" />
                   <span>Roommates in Flat</span>
                 </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0b253a] text-[#7f97b2] border border-[#1d3b53] group-hover:border-[#c792ea]/30 group-hover:text-[#c792ea] transition">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border)] group-hover:border-[var(--accent-purple)]/30 group-hover:text-[var(--accent-purple)] transition">
                   {stats.usersCount}
                 </span>
               </button>
@@ -228,13 +237,13 @@ export default function SidebarDrawer({ isOpen, onClose }) {
           </div>
 
           {/* Footer with Sign Out */}
-          <div className="p-5 border-t border-[#1d3b53] bg-[#051726]/60">
+          <div className="p-5 border-t border-[var(--border)] bg-[var(--bg-deeper)]/60">
             <button
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-xs font-bold text-[#ff5874] hover:bg-[#ff5874]/15 border border-[#ff5874]/20 transition"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-xs font-bold text-[var(--negative)] hover:bg-[var(--negative)]/15 border border-[var(--negative)]/20 transition"
             >
               <LogOut className="w-4 h-4" />
-              <span>Log Out of WeShare</span>
+              <span>Log Out of ShareTone</span>
             </button>
           </div>
         </div>

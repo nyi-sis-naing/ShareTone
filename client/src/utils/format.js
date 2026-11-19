@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Formats a numeric value into Myanmar Kyat (Ks) with thousand separators
  * @param {number|string} value - The numerical amount
  * @param {boolean} showFraction - Whether to show up to 2 decimal places if present

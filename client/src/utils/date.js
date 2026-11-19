@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Date utility helpers for WeShare
  */
 
