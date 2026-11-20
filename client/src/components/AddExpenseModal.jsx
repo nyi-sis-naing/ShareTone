@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { X, Receipt, AlertCircle, Loader2 } from 'lucide-react';
@@ -157,7 +157,7 @@ export default function AddExpenseModal({
                   required
                 />
                 <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
-                  Ks
+                  MMK
                 </span>
               </div>
             </div>
@@ -211,7 +211,7 @@ export default function AddExpenseModal({
                     className={`flex items-center justify-between p-2 rounded-md cursor-pointer border transition text-sm ${
                       isChecked
                         ? 'bg-[var(--bg-surface)] border-[var(--border-hover)] text-[var(--text-bright)] font-medium shadow-2xs'
-                        : 'bg-transparent border-transparent text-[var(--text-muted)] hover:bg-[#0d2840]'
+                        : 'bg-transparent border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">

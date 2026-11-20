@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -184,7 +184,7 @@ export default function ActivityCalendarView({
             <p className="text-[11px] text-[var(--text-muted)] leading-tight mt-0.5">
               Monthly spend:{' '}
               <span className="font-extrabold text-[var(--accent)]">
-                {formatNumber(monthlyTotalSpend)} Ks
+                {formatNumber(monthlyTotalSpend)} MMK
               </span>
             </p>
           </div>
@@ -245,8 +245,8 @@ export default function ActivityCalendarView({
                   isSelected
                     ? 'bg-[var(--bg-elevated)] ring-2 ring-inset ring-[var(--accent)]'
                     : cell.isCurrentMonth
-                    ? 'bg-[var(--bg-surface)] hover:bg-[#0f2d45]'
-                    : 'bg-[#061827]/60 text-[#3b5973] hover:bg-[var(--bg-surface)]/40'
+                    ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)]'
+                    : 'bg-[var(--bg-deep)]/60 text-[var(--text-dimmer)] hover:bg-[var(--bg-surface)]/40'
                 }`}
               >
                 {/* Header of cell: day number + indicator dots */}
@@ -292,7 +292,7 @@ export default function ActivityCalendarView({
                         {formatNumber(cell.data.totalExpense)}
                       </span>
                       <span className="text-[8px] font-bold text-[var(--accent)]/75 hidden sm:inline leading-none">
-                        Ks
+                        MMK
                       </span>
                     </div>
                   ) : cell.data?.totalSettlement > 0 ? (
@@ -335,7 +335,7 @@ export default function ActivityCalendarView({
               <div
                 key={`day-exp-${item._id}`}
                 onClick={() => onSelectActivity({ ...item, activityType: 'expense' })}
-                className="p-2 sm:p-2.5 bg-[var(--bg-surface)] hover:bg-[#0f2d45] rounded-lg border border-[var(--border)] hover:border-[var(--accent)]/40 transition flex items-center justify-between cursor-pointer group"
+                className="p-2 sm:p-2.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] rounded-lg border border-[var(--border)] hover:border-[var(--accent)]/40 transition flex items-center justify-between cursor-pointer group"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-6 h-6 rounded-md bg-[var(--bg-elevated)] text-[var(--accent-blue)] flex items-center justify-center border border-[var(--border)] shrink-0">
@@ -360,7 +360,7 @@ export default function ActivityCalendarView({
                       {formatNumber(item.amount)}
                     </span>
                     <span className="text-[9px] font-bold text-[var(--text-muted)]">
-                      Ks
+                      MMK
                     </span>
                   </div>
                   <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--accent)] transition" />
@@ -373,7 +373,7 @@ export default function ActivityCalendarView({
               <div
                 key={`day-set-${item._id}`}
                 onClick={() => onSelectActivity({ ...item, activityType: 'settlement' })}
-                className="p-2 sm:p-2.5 bg-[var(--bg-surface)] hover:bg-[#0f2d45] rounded-lg border border-[var(--border)] hover:border-[var(--positive)]/40 transition flex items-center justify-between cursor-pointer group"
+                className="p-2 sm:p-2.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] rounded-lg border border-[var(--border)] hover:border-[var(--positive)]/40 transition flex items-center justify-between cursor-pointer group"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-6 h-6 rounded-md bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center border border-[var(--positive)]/30 shrink-0">
@@ -395,7 +395,7 @@ export default function ActivityCalendarView({
                       {formatNumber(item.amount)}
                     </span>
                     <span className="text-[9px] font-bold text-[var(--positive)]/80">
-                      Ks
+                      MMK
                     </span>
                   </div>
                   <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--positive)] transition" />

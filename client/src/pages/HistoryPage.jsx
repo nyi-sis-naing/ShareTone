@@ -1,7 +1,9 @@
-﻿import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import ExpenseList from '../components/ExpenseList';
+import RecentTransactions from '../components/RecentTransactions';
+import ActivityDetailModal from '../components/ActivityDetailModal';
 import { History, RefreshCw, Loader2 } from 'lucide-react';
 
 export default function HistoryPage() {
@@ -10,6 +12,8 @@ export default function HistoryPage() {
   const [settlements, setSettlements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedActivity, setSelectedActivity] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const fetchHistoryData = useCallback(async () => {
     try {
@@ -40,8 +44,30 @@ export default function HistoryPage() {
     setExpenses((prev) => prev.filter((e) => e._id !== deletedId));
   };
 
+  const handleDeleteFromRecent = async (id, title) => {
+    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) {
+      return;
+    }
+
+    setDeletingId(id);
+    try {
+      const res = await api.delete(`/expenses/${id}`);
+      if (res.data?.success) {
+        if (selectedActivity && selectedActivity._id === id) {
+          setSelectedActivity(null);
+        }
+        handleExpenseDeleted(id);
+      }
+    } catch (err) {
+      console.error('Failed to delete expense:', err);
+      alert(err.response?.data?.message || 'Failed to delete expense');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in text-[var(--text-primary)]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in text-[var(--text-primary)]">
       {/* Top Navigation Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
         <div className="space-y-1.5">
@@ -75,16 +101,39 @@ export default function HistoryPage() {
           <p className="text-sm font-semibold">Loading transaction records...</p>
         </div>
       ) : (
-        <div className="shadow-lg rounded-lg overflow-hidden border border-[var(--border)]">
-          <ExpenseList
+        <div className="space-y-8">
+          {/* Recently Added Section (Last 7 Days, List Mode) */}
+          <RecentTransactions
             expenses={expenses}
             settlements={settlements}
             currentUser={user}
-            onExpenseDeleted={handleExpenseDeleted}
-            onHistoryCleared={fetchHistoryData}
+            onSelectActivity={setSelectedActivity}
+            initialViewMode="list"
+            allowModeSwitch={false}
+            showViewAllLink={false}
           />
+
+          {/* Full Activity History Section */}
+          <div className="shadow-lg rounded-lg overflow-hidden border border-[var(--border)]">
+            <ExpenseList
+              expenses={expenses}
+              settlements={settlements}
+              currentUser={user}
+              onExpenseDeleted={handleExpenseDeleted}
+              onHistoryCleared={fetchHistoryData}
+            />
+          </div>
         </div>
       )}
+
+      {/* Activity Detail Modal for items clicked in RecentTransactions */}
+      <ActivityDetailModal
+        activity={selectedActivity}
+        onClose={() => setSelectedActivity(null)}
+        currentUser={user}
+        onDeleteExpense={handleDeleteFromRecent}
+        isDeleting={deletingId === selectedActivity?._id}
+      />
     </div>
   );
 }

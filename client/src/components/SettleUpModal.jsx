@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { X, CheckCircle, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
@@ -194,7 +194,7 @@ export default function SettleUpModal({
                 required
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
-                Ks
+                MMK
               </span>
             </div>
           </div>

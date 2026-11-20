@@ -1,9 +1,11 @@
-﻿import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PairwiseCard from '../components/PairwiseCard';
 import AddExpenseModal from '../components/AddExpenseModal';
 import SettleUpModal from '../components/SettleUpModal';
+import ActivityDetailModal from '../components/ActivityDetailModal';
+import RecentTransactions from '../components/RecentTransactions';
 import {
   Plus,
   CheckCircle2,
@@ -20,27 +22,33 @@ export default function Dashboard() {
 
   const [balances, setBalances] = useState(null);
   const [householdUsers, setHouseholdUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [expenses, setExpenses] = useState([]);
+  const [settlements, setSettlements] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
   // Modals
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
   const [settlePrefillPair, setSettlePrefillPair] = useState(null);
+  const [selectedActivity, setSelectedActivity] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const fetchDashboardData = useCallback(async () => {
     try {
-      const [balRes, usrRes] = await Promise.all([
+      const [balRes, usrRes, expRes, setRes] = await Promise.all([
         api.get('/balances'),
         api.get('/users'),
+        api.get('/expenses'),
+        api.get('/settlements'),
       ]);
 
       if (balRes.data?.success) setBalances(balRes.data);
       if (usrRes.data?.success) setHouseholdUsers(usrRes.data.users || []);
+      if (expRes.data?.success) setExpenses(expRes.data.expenses || []);
+      if (setRes.data?.success) setSettlements(setRes.data.settlements || []);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, []);
@@ -57,6 +65,28 @@ export default function Dashboard() {
   const handleGeneralSettle = () => {
     setSettlePrefillPair(null);
     setIsSettleUpOpen(true);
+  };
+
+  const handleDeleteExpense = async (id, title) => {
+    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) {
+      return;
+    }
+
+    setDeletingId(id);
+    try {
+      const res = await api.delete(`/expenses/${id}`);
+      if (res.data?.success) {
+        if (selectedActivity && selectedActivity._id === id) {
+          setSelectedActivity(null);
+        }
+        fetchDashboardData();
+      }
+    } catch (err) {
+      console.error('Failed to delete expense:', err);
+      alert(err.response?.data?.message || 'Failed to delete expense');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const mySummary = balances?.mySummary || {
@@ -151,7 +181,7 @@ export default function Dashboard() {
                   : 'text-[var(--text-muted)]'
               }`}
             >
-              Ks
+              MMK
             </span>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -178,7 +208,7 @@ export default function Dashboard() {
               +{formatNumber(mySummary.totalOwed)}
             </span>
             <span className="text-xs font-bold text-[var(--positive)]/80 ml-1">
-              Ks
+              MMK
             </span>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-1">From roommate shares</p>
@@ -199,12 +229,24 @@ export default function Dashboard() {
               -{formatNumber(mySummary.totalOwe)}
             </span>
             <span className="text-xs font-bold text-[var(--negative)]/80 ml-1">
-              Ks
+              MMK
             </span>
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-1">To other roommates</p>
         </div>
       </div>
+
+      {/* Recently Added Transactions (Last 7 Days) - Above Pairwise Cards */}
+      <RecentTransactions
+        expenses={expenses}
+        settlements={settlements}
+        currentUser={user}
+        onSelectActivity={setSelectedActivity}
+        initialViewMode="squares"
+        allowModeSwitch={true}
+        showViewAllLink={true}
+        onAddExpenseClick={() => setIsAddExpenseOpen(true)}
+      />
 
       {/* 3 Distinct Pairwise Summary Cards */}
       <div>
@@ -253,6 +295,15 @@ export default function Dashboard() {
         prefillPair={settlePrefillPair}
         currentUser={user}
         onSettled={fetchDashboardData}
+      />
+
+      {/* Activity Detail Modal */}
+      <ActivityDetailModal
+        activity={selectedActivity}
+        onClose={() => setSelectedActivity(null)}
+        currentUser={user}
+        onDeleteExpense={handleDeleteExpense}
+        isDeleting={deletingId === selectedActivity?._id}
       />
     </div>
   );

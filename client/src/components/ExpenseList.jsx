@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import api from '../services/api';
 import {
   Trash2,
@@ -174,7 +174,7 @@ export default function ExpenseList({
   return (
     <div className="bg-[var(--bg-surface)] rounded-lg border border-[var(--border)] shadow-sm overflow-hidden text-[var(--text-primary)]">
       {/* Header and Controls */}
-      <div className="p-5 border-b border-[var(--border)] bg-[#081e31]/70 space-y-3.5">
+      <div className="p-5 border-b border-[var(--border)] bg-[var(--bg-deep)] space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h3 className="font-bold text-[var(--text-bright)] text-base">Household Activity History</h3>
 
@@ -216,7 +216,7 @@ export default function ExpenseList({
                   setClearScope(selectedMonth !== 'all' ? 'month' : 'all');
                   setIsClearModalOpen(true);
                 }}
-                className="px-3 py-1.5 text-xs font-bold text-[var(--negative)] hover:text-[#ff7890] bg-[var(--negative)]/10 hover:bg-[var(--negative)]/20 rounded-lg border border-[var(--negative)]/30 transition flex items-center gap-1.5 shadow-xs"
+                className="px-3 py-1.5 text-xs font-bold text-[var(--negative)] hover:opacity-90 bg-[var(--negative)]/10 hover:bg-[var(--negative)]/20 rounded-lg border border-[var(--negative)]/30 transition flex items-center gap-1.5 shadow-xs"
                 title="Clear activity history"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -351,7 +351,7 @@ export default function ExpenseList({
                     <div
                       key={`settle-${item._id}`}
                       onClick={() => setSelectedActivity(item)}
-                      className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[#0f2d45]/70 active:bg-[#0f2d45] transition flex items-center justify-between gap-3 cursor-pointer group"
+                      className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[var(--bg-elevated)]/60 active:bg-[var(--bg-elevated)] transition flex items-center justify-between gap-3 cursor-pointer group"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         <div className="w-8 h-8 rounded-lg bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center shrink-0 border border-[var(--positive)]/30 group-hover:scale-105 transition-transform">
@@ -376,7 +376,7 @@ export default function ExpenseList({
                             {formatNumber(item.amount)}
                           </span>
                           <span className="text-[11px] font-bold text-[var(--positive)]/80">
-                            Ks
+                            MMK
                           </span>
                         </div>
                       </div>
@@ -393,7 +393,7 @@ export default function ExpenseList({
                   <div
                     key={`exp-${item._id}`}
                     onClick={() => setSelectedActivity(item)}
-                    className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[#0f2d45]/70 active:bg-[#0f2d45] transition flex items-center justify-between gap-3 cursor-pointer group"
+                    className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[var(--bg-elevated)]/60 active:bg-[var(--bg-elevated)] transition flex items-center justify-between gap-3 cursor-pointer group"
                   >
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-[var(--accent-blue)] flex items-center justify-center shrink-0 group-hover:bg-[var(--border)] group-hover:scale-105 border border-[var(--border)] transition">
@@ -417,7 +417,7 @@ export default function ExpenseList({
                           </span>
                           <span className="flex items-center gap-1 text-[var(--text-muted)]">
                             <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
-                            Split {splitCount} ways ({formatNumber(item.amount / splitCount)} Ks ea)
+                            Split {splitCount} ways ({formatNumber(item.amount / splitCount)} MMK ea)
                           </span>
                         </div>
                       </div>
@@ -430,7 +430,7 @@ export default function ExpenseList({
                             {formatNumber(item.amount)}
                           </span>
                           <span className="text-[11px] font-bold text-[var(--text-muted)]">
-                            Ks
+                            MMK
                           </span>
                         </div>
                       </div>

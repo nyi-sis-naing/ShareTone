@@ -1,4 +1,4 @@
-﻿import { formatNumber } from '../utils/format';
+import { formatNumber } from '../utils/format';
 
 export default function PairwiseCard({ pair, currentUser }) {
   const { userA, userB, amount, status, debtor } = pair;
@@ -89,13 +89,13 @@ export default function PairwiseCard({ pair, currentUser }) {
           {userA.name} & {userB.name}
         </h3>
 
-        {/* Amount display with 'Ks' smaller than amount and no 'outstanding' text */}
+        {/* Amount display with 'MMK' smaller than amount and no 'outstanding' text */}
         <div className="mt-3 flex items-baseline gap-1">
           <span className={`text-xl font-black tracking-tight ${amountColor}`}>
             {formatNumber(amount)}
           </span>
           <span className={`text-[11px] font-bold ml-1 ${amountColor} opacity-75`}>
-            Ks
+            MMK
           </span>
         </div>
       </div>

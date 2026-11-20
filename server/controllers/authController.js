@@ -165,7 +165,7 @@ export const seedHousehold = async (req, res) => {
 
     // Default 3 household roommates
     const defaultFriends = [
-      { name: 'NSN (me)', email: 'nyi@gmail.com', password: 'password123', avatarColor: '#3B82F6' },
+      { name: 'NSN', email: 'nyi@gmail.com', password: 'password123', avatarColor: '#3B82F6' },
       { name: 'WMO', email: 'wine@gmail.com', password: 'password123', avatarColor: '#c792ea' },
       { name: 'YYP', email: 'yair@gmail.com', password: 'password123', avatarColor: '#F59E0B' },
     ];
@@ -182,7 +182,7 @@ export const seedHousehold = async (req, res) => {
     const allUsers = await User.find().select('_id name email avatarColor');
     res.json({
       success: true,
-      message: 'Household seeded successfully',
+      message: 'Household users seeded successfully',
       users: allUsers,
     });
   } catch (error) {

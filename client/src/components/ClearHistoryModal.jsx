@@ -1,4 +1,4 @@
-﻿import { createPortal } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { formatMonthLabel } from '../utils/date';
 
@@ -66,14 +66,14 @@ export default function ClearHistoryModal({
               <div>
                 <p className="text-xs font-bold text-[var(--text-bright)]">Clear All History</p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Wipes all expenses & resets all balances to 0 Ks
+                  Wipes all expenses & resets all balances to 0 MMK
                 </p>
               </div>
             </label>
           </div>
         ) : (
           <div className="p-3 bg-[var(--negative)]/10 border border-[var(--negative)]/30 rounded-lg text-[var(--negative)] text-xs font-medium">
-            You are about to clear <strong>all historical expenses and settlements</strong>. All roommate balances will reset to 0 Ks.
+            You are about to clear <strong>all historical expenses and settlements</strong>. All roommate balances will reset to 0 MMK.
           </div>
         )}
 

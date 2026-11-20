@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Date utility helpers for WeShare
  */
 
@@ -74,4 +74,40 @@ export const getTodayDateString = () => {
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const day = String(today.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+};
+
+/**
+ * Formats a date into a human relative time string (e.g. "Just now", "5m ago", "2h ago", "Yesterday", "3d ago")
+ */
+export const formatRelativeTime = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return '';
+
+  const now = new Date();
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+  if (diffInSeconds < 45) return 'Just now';
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) return `${diffInHours}h ago`;
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays === 1) return 'Yesterday';
+  if (diffInDays < 7) return `${diffInDays}d ago`;
+  return formatShortDate(dateString);
+};
+
+/**
+ * Checks if a given date string is within the last N days (default 7 days)
+ */
+export const isWithinLastDays = (dateString, days = 7) => {
+  if (!dateString) return false;
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return false;
+  const now = Date.now();
+  const pastLimit = now - days * 24 * 60 * 60 * 1000;
+  const futureLimit = now + 24 * 60 * 60 * 1000; // timezone buffer
+  const t = date.getTime();
+  return t >= pastLimit && t <= futureLimit;
 };

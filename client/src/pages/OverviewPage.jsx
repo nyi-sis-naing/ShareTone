@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatNumber } from '../utils/format';
@@ -98,7 +98,7 @@ export default function OverviewPage() {
                   {formatNumber(totalSpend)}
                 </span>
                 <span className="text-xs font-bold text-[var(--accent)]/80 ml-1">
-                  Ks
+                  MMK
                 </span>
               </div>
               <p className="text-xs text-[var(--text-muted)] mt-1.5">Across all logged roommate expenses</p>
@@ -182,7 +182,7 @@ export default function OverviewPage() {
                             {formatNumber(memberSpend)}
                           </span>
                           <span className="text-[10px] font-bold text-[var(--text-muted)]">
-                            Ks
+                            MMK
                           </span>
                         </div>
                         <span className="text-[10px] sm:text-[11px] text-[var(--text-muted)] font-semibold block leading-tight mt-0.5">
