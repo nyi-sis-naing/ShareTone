@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PairwiseCard from '../components/PairwiseCard';
+import PairwiseBreakdownModal from '../components/PairwiseBreakdownModal';
 import AddExpenseModal from '../components/AddExpenseModal';
 import SettleUpModal from '../components/SettleUpModal';
 import ActivityDetailModal from '../components/ActivityDetailModal';
@@ -30,6 +31,7 @@ export default function Dashboard() {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
   const [settlePrefillPair, setSettlePrefillPair] = useState(null);
+  const [selectedPairId, setSelectedPairId] = useState(null);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
@@ -67,6 +69,18 @@ export default function Dashboard() {
     setIsSettleUpOpen(true);
   };
 
+  const handlePairSettle = (pair) => {
+    setSettlePrefillPair(pair);
+    setIsSettleUpOpen(true);
+  };
+
+  const handleSelectExpenseFromPair = (expenseId) => {
+    const exp = expenses.find((e) => e._id === expenseId);
+    if (exp) {
+      setSelectedActivity({ ...exp, activityType: 'expense' });
+    }
+  };
+
   const handleDeleteExpense = async (id, title) => {
     if (!window.confirm(`Are you sure you want to delete "${title}"?`)) {
       return;
@@ -96,6 +110,7 @@ export default function Dashboard() {
   };
 
   const pairs = balances?.pairs || [];
+  const selectedPair = pairs.find((p) => p.pairId === selectedPairId) || null;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in text-[var(--text-primary)]">
@@ -269,6 +284,7 @@ export default function Dashboard() {
                 key={pair.pairId}
                 pair={pair}
                 currentUser={user}
+                onClick={() => setSelectedPairId(pair.pairId)}
               />
             ))
           ) : (
@@ -295,6 +311,15 @@ export default function Dashboard() {
         prefillPair={settlePrefillPair}
         currentUser={user}
         onSettled={fetchDashboardData}
+      />
+
+      {/* Pairwise Unsettled Transactions Breakdown Modal */}
+      <PairwiseBreakdownModal
+        pair={selectedPair}
+        onClose={() => setSelectedPairId(null)}
+        currentUser={user}
+        onSettleUp={handlePairSettle}
+        onSelectExpense={handleSelectExpenseFromPair}
       />
 
       {/* Activity Detail Modal */}

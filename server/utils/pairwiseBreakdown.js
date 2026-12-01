@@ -1,0 +1,198 @@
+const round2 = (num) => Math.round((num + Number.EPSILON) * 100) / 100;
+
+const toIdString = (val) => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (val._id) return val._id.toString();
+  return val.toString();
+};
+
+const getChronologicalTime = (doc) => {
+  const primary = new Date(doc.date || doc.createdAt || 0).getTime();
+  const secondary = new Date(doc.createdAt || doc.date || 0).getTime();
+  return { primary, secondary };
+};
+
+const compareAsc = (a, b) => {
+  const ta = getChronologicalTime(a);
+  const tb = getChronologicalTime(b);
+  if (ta.primary !== tb.primary) return ta.primary - tb.primary;
+  return ta.secondary - tb.secondary;
+};
+
+const compareDesc = (a, b) => compareAsc(b, a);
+
+const serializeUser = (userDoc, userMap) => {
+  const id = toIdString(userDoc);
+  if (userDoc && typeof userDoc === 'object' && userDoc.name) {
+    return {
+      _id: id,
+      name: userDoc.name,
+      email: userDoc.email,
+      avatarColor: userDoc.avatarColor,
+    };
+  }
+  return userMap[id] || { _id: id, name: 'Unknown', email: '', avatarColor: '#7f8c8d' };
+};
+
+/**
+ * Compute FIFO unsettled expense records and settlement/offset history
+ * for a pair of users (idA, idB).
+ */
+export function computePairwiseBreakdown({
+  idA,
+  idB,
+  debtorId,
+  creditorId,
+  netAmount,
+  expenses,
+  settlements,
+  userMap,
+}) {
+  const pairSettlements = settlements
+    .filter((s) => {
+      const pId = toIdString(s.payer);
+      const rId = toIdString(s.receiver);
+      return (pId === idA && rId === idB) || (pId === idB && rId === idA);
+    })
+    .sort(compareDesc)
+    .map((s) => ({
+      _id: toIdString(s._id),
+      amount: round2(s.amount || 0),
+      date: s.date,
+      createdAt: s.createdAt,
+      notes: s.notes || '',
+      payer: serializeUser(s.payer, userMap),
+      receiver: serializeUser(s.receiver, userMap),
+    }));
+
+  // Expenses involving both users directly (one paid, the other is in splitBetween)
+  const sharedExpenses = expenses.filter((exp) => {
+    const payerId = toIdString(exp.paidBy);
+    const splitIds = (exp.splitBetween || []).map(toIdString);
+    if (splitIds.length === 0) return false;
+    return (
+      (payerId === idA && splitIds.includes(idB)) ||
+      (payerId === idB && splitIds.includes(idA))
+    );
+  });
+
+  if (!debtorId || !creditorId || netAmount <= 0.01) {
+    const settledExpenses = [...sharedExpenses].sort(compareDesc).map((exp) => {
+      const splitIds = exp.splitBetween || [];
+      const share = splitIds.length > 0 ? exp.amount / splitIds.length : 0;
+      return {
+        _id: toIdString(exp._id),
+        title: exp.title,
+        category: exp.category,
+        date: exp.date,
+        createdAt: exp.createdAt,
+        notes: exp.notes || '',
+        totalExpenseAmount: round2(exp.amount),
+        splitCount: splitIds.length,
+        paidBy: serializeUser(exp.paidBy, userMap),
+        originalShare: round2(share),
+        paidAmount: round2(share),
+        remainingAmount: 0,
+        isPartial: false,
+        isSettled: true,
+      };
+    });
+
+    return {
+      unsettledRecords: [],
+      settledRecords: settledExpenses,
+      counterExpenses: [],
+      pairSettlements,
+      breakdownSummary: {
+        grossOwed: 0,
+        totalCovered: 0,
+        unsettledCount: 0,
+        partialCount: 0,
+        unallocatedBalance: 0,
+      },
+    };
+  }
+
+  // Expenses paid by creditor that created debt for debtor (oldest first for FIFO)
+  const creditorPaidExpenses = sharedExpenses
+    .filter((exp) => toIdString(exp.paidBy) === creditorId)
+    .sort(compareAsc);
+
+  // Expenses paid by debtor that offset debt owed to creditor (newest first for display)
+  const counterExpenses = sharedExpenses
+    .filter((exp) => toIdString(exp.paidBy) === debtorId)
+    .sort(compareDesc)
+    .map((exp) => {
+      const splitCount = (exp.splitBetween || []).length || 1;
+      return {
+        _id: toIdString(exp._id),
+        title: exp.title,
+        category: exp.category,
+        date: exp.date,
+        createdAt: exp.createdAt,
+        notes: exp.notes || '',
+        totalExpenseAmount: round2(exp.amount),
+        splitCount,
+        paidBy: serializeUser(exp.paidBy, userMap),
+        offsetShare: round2(exp.amount / splitCount),
+      };
+    });
+
+  const grossOwed = creditorPaidExpenses.reduce((sum, exp) => {
+    const splitCount = (exp.splitBetween || []).length || 1;
+    return sum + exp.amount / splitCount;
+  }, 0);
+
+  // Total debt already cleared via settlements and counter-expenses
+  const totalCovered = Math.max(0, grossOwed - netAmount);
+  let remainingCover = totalCovered;
+
+  const allocated = creditorPaidExpenses.map((exp) => {
+    const splitCount = (exp.splitBetween || []).length || 1;
+    const share = exp.amount / splitCount;
+    const paidPortion = Math.min(share, remainingCover);
+    remainingCover = Math.max(0, remainingCover - paidPortion);
+    const remainingShare = Math.max(0, share - paidPortion);
+
+    const remainingRounded = round2(remainingShare);
+    const paidRounded = round2(paidPortion);
+    const originalRounded = round2(share);
+
+    return {
+      _id: toIdString(exp._id),
+      title: exp.title,
+      category: exp.category,
+      date: exp.date,
+      createdAt: exp.createdAt,
+      notes: exp.notes || '',
+      totalExpenseAmount: round2(exp.amount),
+      splitCount,
+      paidBy: serializeUser(exp.paidBy, userMap),
+      originalShare: originalRounded,
+      paidAmount: paidRounded,
+      remainingAmount: remainingRounded,
+      isPartial: paidRounded > 0.01 && remainingRounded > 0.01,
+      isSettled: remainingRounded <= 0.01,
+    };
+  });
+
+  // Display newest first so the latest unpaid records appear at the top
+  const unsettledRecords = allocated.filter((r) => !r.isSettled).reverse();
+  const settledRecords = allocated.filter((r) => r.isSettled).reverse();
+  const unallocatedBalance = round2(Math.max(0, netAmount - grossOwed));
+
+  return {
+    unsettledRecords,
+    settledRecords,
+    counterExpenses,
+    pairSettlements,
+    breakdownSummary: {
+      grossOwed: round2(grossOwed),
+      totalCovered: round2(totalCovered),
+      unsettledCount: unsettledRecords.length,
+      partialCount: unsettledRecords.filter((r) => r.isPartial).length,
+      unallocatedBalance,
+    },
+  };
+}

@@ -12,7 +12,7 @@
 ---
 
 ## 🔐 Auth & User Management
-- [x] Sign Up / Sign In / Sign Out
+- [ ] Sign Up / Sign In / Sign Out
 - [ ] Login with Google (OAuth)
 - [ ] Invite system — share a link → friend joins your group
 - [ ] Clear permission model — users can only see their own or related transactions (not strangers' data)
@@ -30,17 +30,22 @@
 ## 💸 Expenses & Splitting
 - [ ] Add / Edit / Delete a transaction
 - [ ] **Expense Distributor** — Expense distribution
-- [ ] **split a bill multiple ways**:
-  - **Equal split** (everyone pays the same)
-  - **Custom split** (each person pays a different amount)
-  - **"On-the-spot" split** — e.g. dinner total 12,000 Ks, each of 3 people paid their own 4,000 Ks → no one is in debt, but it still logs as a shared expense for record keeping
+
 - [ ] **Categories for expenses** (Groceries, Rent, Dining, etc.)
 - [ ] **Notes / receipts on expenses**
 - [x] **View recent added transactions on the home page**
 - [ ] **Who added what** - those transactions must have their creator name on them
 - [x] **Transaction history with filters**
-- [ ] **In Group template** , let say there is a card saying that i owe ko nyi 3000 MMKs , but i have no ideas what is it that i have to pay him , so i am thinking like there should be records that are not already setelled , when i clicked on it it will show the list of transactions that are not already setelled.but the setellment we do are just put in cash amount and the corresponding amount is reduced. soooo we will show records , let say i owe 3000 , to ko Nyi , 2000 is for that latest record for that snack or eggs , and in that latest 3000 is for another , so on the Ui we would show the 3000 record but i will also show that only 1000 left to paid.
+- [x] **In Group template** , let say there is a card saying that i owe ko nyi 3000 MMKs , but i have no ideas what is it that i owe him on , so i am thinking like there should be records that are not already seteled , when i clicked on it it will show the list of transactions that are not already setelled.but the setellment we do are just put in cash amount and the corresponding amount is reduced. soooo we will show records , let say i owe 3000 , to ko Nyi , 2000 is for that latest record for that snack or eggs , and in that latest 3000 is for another , so on the Ui we would show the 3000 record but i will also show that only 1000 left to paid.
 
+---
+
+## Add new Expense
+- [ ] Who paid should not be a question? It should be default by the logged in user
+- [ ] **split a bill multiple ways**:
+  - **Equal split** (everyone pays the same)
+  - **Custom split** (each person pays a different amount)
+  - **"On-the-spot" split** — e.g. dinner total 12,000 Ks, each of 3 people paid their own 4,000 Ks → no one is in debt, but it still logs as a shared expense for record keeping
 ---
 
 ## 📊 Personal Expense Tracker on a branch
@@ -110,3 +115,6 @@
 - AI placement — maybe a floating "✨ Suggest" button when adding an expense or planning a month?
 - Burmese UI — could be a toggle (ENG / မြန်မာ) rather than full separate version
 - Web app widgets on Android home screen are possible via PWA shortcuts, but limited compared to native widgets
+
+## Easy to Use 
+- [ ] take the commonly used words and suggest back ,

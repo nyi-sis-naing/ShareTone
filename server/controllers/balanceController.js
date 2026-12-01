@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import Expense from '../models/Expense.js';
 import Settlement from '../models/Settlement.js';
+import { computePairwiseBreakdown } from '../utils/pairwiseBreakdown.js';
 
 // Helper to round to 2 decimal places
 const round2 = (num) => Math.round((num + Number.EPSILON) * 100) / 100;
@@ -112,6 +113,17 @@ export const getBalances = async (req, res) => {
           message = `${userA.name} owes ${userB.name} ${amount.toLocaleString('en-US')} Ks`;
         }
 
+        const breakdown = computePairwiseBreakdown({
+          idA,
+          idB,
+          debtorId: debtor?._id || null,
+          creditorId: creditor?._id || null,
+          netAmount: amount,
+          expenses,
+          settlements,
+          userMap,
+        });
+
         const pairObj = {
           pairId: `${idA}-${idB}`,
           userA,
@@ -122,6 +134,7 @@ export const getBalances = async (req, res) => {
           debtor,
           creditor,
           message,
+          ...breakdown,
         };
 
         pairs.push(pairObj);

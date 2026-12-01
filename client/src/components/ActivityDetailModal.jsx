@@ -1,4 +1,4 @@
-﻿import { createPortal } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { X, Calendar, Users, CheckCircle, Receipt, ArrowRight, Trash2, Loader2 } from 'lucide-react';
 import { formatMMK } from '../utils/format';
 import { formatFullDate } from '../utils/date';
@@ -18,7 +18,7 @@ export default function ActivityDetailModal({
   const perPersonShare = (activity.amount || 0) / splitCount;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 pt-3 sm:p-4 overflow-y-auto bg-[var(--bg-base)]/85 backdrop-blur-xs animate-fade-in text-[var(--text-primary)]">
+    <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 pt-3 sm:p-4 overflow-y-auto bg-[var(--bg-base)]/85 backdrop-blur-xs animate-fade-in text-[var(--text-primary)]">
       <div className="bg-[var(--bg-surface)] rounded-lg shadow-2xl border border-[var(--border)] w-full max-w-lg overflow-hidden flex flex-col my-2 sm:my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-deep)]/80 shrink-0">

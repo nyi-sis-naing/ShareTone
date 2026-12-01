@@ -1,7 +1,10 @@
+import { ChevronRight } from 'lucide-react';
 import { formatNumber } from '../utils/format';
 
-export default function PairwiseCard({ pair, currentUser }) {
-  const { userA, userB, amount, status, debtor } = pair;
+export default function PairwiseCard({ pair, currentUser, onClick }) {
+  const { userA, userB, amount, status, debtor, breakdownSummary, unsettledRecords } = pair;
+  const unsettledCount =
+    breakdownSummary?.unsettledCount ?? unsettledRecords?.length ?? 0;
 
   const currentUserId = currentUser?._id;
   const isUserA = userA._id === currentUserId;
@@ -33,7 +36,24 @@ export default function PairwiseCard({ pair, currentUser }) {
   }
 
   return (
-    <div className="bg-[var(--bg-surface)] rounded-lg p-5 shadow-sm border border-[var(--border)] hover:border-[#234d70] hover:shadow-lg hover:shadow-[var(--bg-base)]/50 transition-all flex flex-col justify-between relative overflow-hidden group">
+    <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`bg-[var(--bg-surface)] rounded-lg p-5 shadow-sm border border-[var(--border)] hover:border-[#234d70] hover:shadow-lg hover:shadow-[var(--bg-base)]/50 transition-all flex flex-col justify-between relative overflow-hidden group ${
+        onClick ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40' : ''
+      }`}
+    >
       {/* Top accent line */}
       <div
         className={`absolute top-0 left-0 right-0 h-1.5 ${
@@ -99,6 +119,23 @@ export default function PairwiseCard({ pair, currentUser }) {
           </span>
         </div>
       </div>
+
+      {/* Subtle footer showing unsettled record count and clickable hint */}
+      {onClick && (
+        <div className="mt-4 pt-3 border-t border-[var(--border)]/60 flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
+          <span>
+            {status === 'settled'
+              ? 'All settled'
+              : unsettledCount > 0
+              ? `${unsettledCount} unsettled ${unsettledCount === 1 ? 'record' : 'records'}`
+              : 'View breakdown'}
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
+            <span>{status === 'settled' ? 'History' : 'Details'}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </span>
+        </div>
+      )}
     </div>
   );
 }
