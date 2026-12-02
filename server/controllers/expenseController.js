@@ -6,12 +6,30 @@ import User from '../models/User.js';
 // @route   POST /api/expenses
 export const createExpense = async (req, res) => {
   try {
-    const { title, amount, category, paidBy, splitBetween, date, notes } = req.body;
+    const {
+      title,
+      amount,
+      category,
+      paidBy,
+      splitBetween,
+      splitType = 'equal',
+      customSplits,
+      date,
+      notes,
+    } = req.body;
 
-    if (!title || !amount || Number(amount) <= 0) {
+    const parsedAmount = parseFloat(amount);
+    if (!title || !parsedAmount || parsedAmount <= 0) {
       return res.status(400).json({
         success: false,
         message: 'Please provide a valid title and amount greater than 0',
+      });
+    }
+
+    if (!['equal', 'custom'].includes(splitType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid split type. Must be "equal" or "custom"',
       });
     }
 
@@ -28,24 +46,73 @@ export const createExpense = async (req, res) => {
 
     // Default split to all users if splitBetween is missing or empty
     let participants = splitBetween;
-    if (!participants || !Array.isArray(participants) || participants.length === 0) {
+    let normalizedCustomSplits = [];
+
+    if (splitType === 'custom') {
+      if (!Array.isArray(customSplits) || customSplits.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide custom split amounts for selected participants',
+        });
+      }
+
+      const seenUsers = new Set();
+      let customTotal = 0;
+
+      for (const entry of customSplits) {
+        const userId = entry?.user?.toString();
+        const shareAmount = Number(entry?.amount);
+
+        if (!userId || seenUsers.has(userId)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Each participant can appear only once in custom splits',
+          });
+        }
+        if (!Number.isFinite(shareAmount) || shareAmount < 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Custom split amounts must be 0 or greater',
+          });
+        }
+
+        seenUsers.add(userId);
+        customTotal += shareAmount;
+        normalizedCustomSplits.push({
+          user: userId,
+          amount: Math.round((shareAmount + Number.EPSILON) * 100) / 100,
+        });
+      }
+
+      if (Math.abs(customTotal - parsedAmount) > 0.05) {
+        return res.status(400).json({
+          success: false,
+          message: `Custom split total (${customTotal.toLocaleString('en-US')}) must equal expense amount (${parsedAmount.toLocaleString('en-US')})`,
+        });
+      }
+
+      participants = normalizedCustomSplits.map((s) => s.user);
+    } else if (!participants || !Array.isArray(participants) || participants.length === 0) {
       const allUsers = await User.find().select('_id');
       participants = allUsers.map((u) => u._id);
     }
 
     const expense = await Expense.create({
       title,
-      amount: parseFloat(amount),
+      amount: parsedAmount,
       category: category || 'Household',
       paidBy: payerId,
       splitBetween: participants,
+      splitType,
+      customSplits: splitType === 'custom' ? normalizedCustomSplits : [],
       date: date || new Date(),
       notes: notes || '',
     });
 
     const populatedExpense = await Expense.findById(expense._id)
       .populate('paidBy', 'name email avatarColor')
-      .populate('splitBetween', 'name email avatarColor');
+      .populate('splitBetween', 'name email avatarColor')
+      .populate('customSplits.user', 'name email avatarColor');
 
     res.status(201).json({
       success: true,
@@ -67,6 +134,7 @@ export const getExpenses = async (req, res) => {
     const expenses = await Expense.find({})
       .populate('paidBy', 'name email avatarColor')
       .populate('splitBetween', 'name email avatarColor')
+      .populate('customSplits.user', 'name email avatarColor')
       .sort({ date: -1, createdAt: -1 });
 
     res.json({

@@ -14,8 +14,21 @@ export default function ActivityDetailModal({
 
   const isSettlement = activity.activityType === 'settlement';
   const isPayerMe = activity.paidBy?._id === currentUser?._id;
+  const isCustomSplit =
+    activity.splitType === 'custom' &&
+    Array.isArray(activity.customSplits) &&
+    activity.customSplits.length > 0;
   const splitCount = activity.splitBetween?.length || 1;
   const perPersonShare = (activity.amount || 0) / splitCount;
+  const getParticipantShare = (participantId) => {
+    if (isCustomSplit) {
+      const entry = activity.customSplits.find(
+        (s) => (s.user?._id || s.user) === participantId
+      );
+      return entry ? Number(entry.amount) || 0 : 0;
+    }
+    return perPersonShare;
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 pt-3 sm:p-4 overflow-y-auto bg-[var(--bg-base)]/85 backdrop-blur-xs animate-fade-in text-[var(--text-primary)]">
@@ -108,13 +121,14 @@ export default function ActivityDetailModal({
                     Split Breakdown ({activity.splitBetween?.length} Roommates)
                   </span>
                   <span className="text-xs font-bold text-[var(--accent)]">
-                    {formatMMK(perPersonShare)} each
+                    {isCustomSplit ? 'Custom Split' : `${formatMMK(perPersonShare)} each`}
                   </span>
                 </div>
 
                 <div className="divide-y divide-[var(--border)] pt-1">
                   {activity.splitBetween?.map((participant) => {
                     const isPayer = participant._id === activity.paidBy?._id;
+                    const participantShare = getParticipantShare(participant._id);
                     return (
                       <div
                         key={participant._id}
@@ -136,7 +150,7 @@ export default function ActivityDetailModal({
                             </span>
                           )}
                         </div>
-                        <span className="font-bold text-[var(--text-bright)]">{formatMMK(perPersonShare)}</span>
+                        <span className="font-bold text-[var(--text-bright)]">{formatMMK(participantShare)}</span>
                       </div>
                     );
                   })}

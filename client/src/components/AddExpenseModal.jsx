@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { X, Receipt, AlertCircle, Loader2 } from 'lucide-react';
 import { formatMMK } from '../utils/format';
 import { getTodayDateString } from '../utils/date';
 import CustomDatePicker from './CustomDatePicker';
+import SplitBar from './SplitBar';
+import { assignParticipantColors } from '../utils/splitColors';
+import { round2, buildEqualShares, applyCustomAmountEdit } from '../utils/splitMath';
 
 export default function AddExpenseModal({
   isOpen,
@@ -18,6 +21,9 @@ export default function AddExpenseModal({
   const [date, setDate] = useState(getTodayDateString());
   const [paidBy, setPaidBy] = useState('');
   const [splitBetween, setSplitBetween] = useState([]);
+  const [splitMode, setSplitMode] = useState('equal'); // 'equal' | 'custom'
+  const [customAmounts, setCustomAmounts] = useState({});
+  const [pinnedUserIds, setPinnedUserIds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -28,11 +34,76 @@ export default function AddExpenseModal({
       setDate(getTodayDateString());
       setPaidBy(currentUser?._id || users[0]?._id || '');
       setSplitBetween(users.map((u) => u._id));
+      setSplitMode('equal');
+      setCustomAmounts({});
+      setPinnedUserIds([]);
       setError('');
     }
   }, [isOpen, currentUser, users]);
 
+  // Keep selected participants in consistent display order matching `users`
+  const orderedSelectedUsers = useMemo(
+    () => users.filter((u) => splitBetween.includes(u._id)),
+    [users, splitBetween]
+  );
+
+  // Assign distinct colors across all household users so list dots and tube liquids match
+  const userColorMap = useMemo(() => {
+    const colors = assignParticipantColors(users);
+    const map = {};
+    users.forEach((u, idx) => {
+      map[u._id] = colors[idx];
+    });
+    return map;
+  }, [users]);
+
+  const parsedAmount = parseFloat(amount) || 0;
+  const numParticipants = orderedSelectedUsers.length;
+  const perPersonShare = numParticipants > 0 ? parsedAmount / numParticipants : 0;
+
   if (!isOpen) return null;
+
+  const handleAmountChange = (nextVal) => {
+    setAmount(nextVal);
+    setError('');
+    const nextParsed = parseFloat(nextVal) || 0;
+    if (splitMode !== 'custom') return;
+
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    if (pinnedUserIds.length === 0) {
+      setCustomAmounts(buildEqualShares(selectedIds, nextParsed));
+      return;
+    }
+
+    const currentSum = round2(
+      selectedIds.reduce((sum, id) => sum + (parseFloat(customAmounts[id]) || 0), 0)
+    );
+    if (nextParsed > 0 && currentSum > nextParsed + 0.01) {
+      // Never let custom total exceed the real total amount
+      const scaled = {};
+      let assigned = 0;
+      selectedIds.forEach((id, idx) => {
+        if (idx === selectedIds.length - 1) {
+          scaled[id] = String(Math.max(0, round2(nextParsed - assigned)));
+        } else {
+          const share = round2(((parseFloat(customAmounts[id]) || 0) / currentSum) * nextParsed);
+          scaled[id] = String(share);
+          assigned += share;
+        }
+      });
+      setCustomAmounts(scaled);
+    }
+  };
+
+  const handleSplitModeChange = (nextMode) => {
+    setSplitMode(nextMode);
+    setError('');
+    if (nextMode === 'custom') {
+      const selectedIds = orderedSelectedUsers.map((u) => u._id);
+      setCustomAmounts(buildEqualShares(selectedIds, parsedAmount));
+      setPinnedUserIds([]);
+    }
+  };
 
   const handleToggleParticipant = (userId) => {
     if (splitBetween.includes(userId)) {
@@ -41,20 +112,123 @@ export default function AddExpenseModal({
         return;
       }
       setError('');
-      setSplitBetween(splitBetween.filter((id) => id !== userId));
+      const nextIds = users
+        .map((u) => u._id)
+        .filter((id) => id !== userId && splitBetween.includes(id));
+      setSplitBetween(nextIds);
+
+      if (splitMode === 'custom') {
+        const nextPinned = pinnedUserIds.filter((id) => id !== userId);
+        setPinnedUserIds(nextPinned);
+        if (nextPinned.length === 0) {
+          setCustomAmounts(buildEqualShares(nextIds, parsedAmount));
+        }
+      }
     } else {
       setError('');
-      setSplitBetween([...splitBetween, userId]);
+      const nextIds = users
+        .map((u) => u._id)
+        .filter((id) => id === userId || splitBetween.includes(id));
+      setSplitBetween(nextIds);
+
+      if (splitMode === 'custom') {
+        if (pinnedUserIds.length === 0) {
+          setCustomAmounts(buildEqualShares(nextIds, parsedAmount));
+        } else {
+          const currentAssigned = orderedSelectedUsers.reduce(
+            (sum, u) => sum + (parseFloat(customAmounts[u._id]) || 0),
+            0
+          );
+          const remaining = Math.max(0, round2(parsedAmount - currentAssigned));
+          setCustomAmounts((prev) => ({
+            ...prev,
+            [userId]: String(remaining),
+          }));
+        }
+      }
     }
   };
 
   const handleSelectAll = () => {
-    setSplitBetween(users.map((u) => u._id));
+    const allIds = users.map((u) => u._id);
+    setSplitBetween(allIds);
+    setError('');
+    if (splitMode === 'custom') {
+      if (pinnedUserIds.length === 0) {
+        setCustomAmounts(buildEqualShares(allIds, parsedAmount));
+      } else {
+        setCustomAmounts((prev) => {
+          const next = { ...prev };
+          allIds.forEach((id) => {
+            if (next[id] === undefined) next[id] = '0';
+          });
+          return next;
+        });
+      }
+    }
   };
 
-  const numParticipants = splitBetween.length;
-  const parsedAmount = parseFloat(amount) || 0;
-  const perPersonShare = numParticipants > 0 ? (parsedAmount / numParticipants).toFixed(2) : '0.00';
+  const handleCustomInputChange = (userId, rawVal) => {
+    setError('');
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    const { nextAmounts, nextPinned } = applyCustomAmountEdit({
+      participantIds: selectedIds,
+      currentAmounts: customAmounts,
+      pinnedIds: pinnedUserIds,
+      targetUserId: userId,
+      rawValue: rawVal,
+      totalAmount: parsedAmount,
+      preserveInputText: true,
+    });
+    setCustomAmounts(nextAmounts);
+    setPinnedUserIds(nextPinned);
+  };
+
+  const handleSetSingleAmountFromBar = (userId, numericVal) => {
+    setError('');
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    const { nextAmounts, nextPinned } = applyCustomAmountEdit({
+      participantIds: selectedIds,
+      currentAmounts: customAmounts,
+      pinnedIds: pinnedUserIds,
+      targetUserId: userId,
+      rawValue: String(numericVal),
+      totalAmount: parsedAmount,
+      preserveInputText: false,
+    });
+    setCustomAmounts(nextAmounts);
+    setPinnedUserIds(nextPinned);
+  };
+
+  const handleCustomDragChange = (nextAmountsByUserId, touchedIds = []) => {
+    setError('');
+    setCustomAmounts((prev) => {
+      const next = { ...prev };
+      Object.entries(nextAmountsByUserId).forEach(([id, val]) => {
+        next[id] = String(round2(Math.max(0, Number(val) || 0)));
+      });
+      return next;
+    });
+    if (touchedIds.length > 0) {
+      setPinnedUserIds((prev) => Array.from(new Set([...prev, ...touchedIds])));
+    }
+  };
+
+  const handleEqualizeCustom = () => {
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    setCustomAmounts(buildEqualShares(selectedIds, parsedAmount));
+    setPinnedUserIds([]);
+    setError('');
+  };
+
+  const splitBarParticipants = orderedSelectedUsers.map((u) => ({
+    user: u,
+    color: userColorMap[u._id] || u.avatarColor || 'var(--accent)',
+    amount:
+      splitMode === 'custom'
+        ? Math.max(0, parseFloat(customAmounts[u._id]) || 0)
+        : round2(perPersonShare),
+  }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -66,9 +240,34 @@ export default function AddExpenseModal({
       setError('Please enter a valid amount greater than 0');
       return;
     }
-    if (splitBetween.length === 0) {
+    if (orderedSelectedUsers.length === 0) {
       setError('Please select at least one person to split this with');
       return;
+    }
+
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    let customSplitsPayload = [];
+
+    if (splitMode === 'custom') {
+      customSplitsPayload = orderedSelectedUsers.map((u) => ({
+        user: u._id,
+        amount: round2(Math.max(0, parseFloat(customAmounts[u._id]) || 0)),
+      }));
+      const customSum = round2(
+        customSplitsPayload.reduce((sum, item) => sum + item.amount, 0)
+      );
+      if (customSum > parsedAmount + 0.05) {
+        setError(
+          `Custom split total (${formatMMK(customSum)}) cannot exceed Total Amount (${formatMMK(parsedAmount)})`
+        );
+        return;
+      }
+      if (Math.abs(customSum - parsedAmount) > 0.05) {
+        setError(
+          `Custom split total (${formatMMK(customSum)}) must equal Total Amount (${formatMMK(parsedAmount)}) — use "Fill Remaining" or "Set Total"`
+        );
+        return;
+      }
     }
 
     setLoading(true);
@@ -79,7 +278,9 @@ export default function AddExpenseModal({
         title: title.trim(),
         amount: parsedAmount,
         paidBy,
-        splitBetween,
+        splitBetween: selectedIds,
+        splitType: splitMode,
+        customSplits: splitMode === 'custom' ? customSplitsPayload : undefined,
         date: date ? new Date(date) : new Date(),
       });
 
@@ -97,7 +298,7 @@ export default function AddExpenseModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-2.5 pt-3 sm:p-4 overflow-y-auto bg-[var(--bg-base)]/85 backdrop-blur-xs animate-fade-in text-[var(--text-primary)]">
-      <div className="bg-[var(--bg-surface)] rounded-lg shadow-2xl border border-[var(--border)] w-full max-w-lg overflow-hidden flex flex-col my-1 sm:my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]">
+      <div className="bg-[var(--bg-surface)] rounded-lg shadow-2xl border border-[var(--border)] w-full max-w-xl overflow-hidden flex flex-col my-1 sm:my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[92vh]">
         {/* Modal Header */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-deep)]/80 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -152,7 +353,7 @@ export default function AddExpenseModal({
                   min="1"
                   placeholder="0"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => handleAmountChange(e.target.value)}
                   className="w-full pl-3.5 pr-12 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold transition"
                   required
                 />
@@ -187,12 +388,31 @@ export default function AddExpenseModal({
             </select>
           </div>
 
-          {/* Split Between */}
+          {/* Split Between + Equal/Custom Dropdown */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                Split Between
-              </label>
+            <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  Split
+                </span>
+                <select
+                  value={splitMode}
+                  onChange={(e) => handleSplitModeChange(e.target.value)}
+                  aria-label="Split mode"
+                  className="px-2 py-0.5 text-xs font-bold bg-[var(--bg-base)] border border-[var(--border)] hover:border-[var(--border-hover)] text-[var(--accent)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition cursor-pointer"
+                >
+                  <option value="equal" className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
+                    Equal
+                  </option>
+                  <option value="custom" className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
+                    Custom
+                  </option>
+                </select>
+                <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  Between
+                </span>
+              </div>
+
               <button
                 type="button"
                 onClick={handleSelectAll}
@@ -205,51 +425,80 @@ export default function AddExpenseModal({
             <div className="grid grid-cols-1 gap-2 bg-[var(--bg-deep)] p-3 rounded-lg border border-[var(--border)]">
               {users.map((u) => {
                 const isChecked = splitBetween.includes(u._id);
+                const participantColor = userColorMap[u._id] || u.avatarColor || 'var(--accent)';
+
                 return (
-                  <label
+                  <div
                     key={u._id}
-                    className={`flex items-center justify-between p-2 rounded-md cursor-pointer border transition text-sm ${
+                    className={`flex items-center justify-between gap-2 p-2 rounded-md border transition text-sm ${
                       isChecked
                         ? 'bg-[var(--bg-surface)] border-[var(--border-hover)] text-[var(--text-bright)] font-medium shadow-2xs'
                         : 'bg-transparent border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => handleToggleParticipant(u._id)}
-                        className="w-4 h-4 accent-[var(--accent)] rounded border-[var(--border)]"
+                        className="w-4 h-4 accent-[var(--accent)] rounded border-[var(--border)] shrink-0"
                       />
                       <div
-                        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-[var(--on-accent)] font-black"
-                        style={{ backgroundColor: u.avatarColor || 'var(--accent)' }}
+                        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-[var(--on-accent)] font-black shrink-0"
+                        style={{ backgroundColor: participantColor }}
                       >
                         {u.name.charAt(0)}
                       </div>
-                      <span>{u.name}</span>
-                    </div>
-                    {isChecked && parsedAmount > 0 && (
-                      <span className="text-xs font-bold text-[var(--accent)]">
+                      <span className="truncate">
+                        {u.name} {u._id === currentUser?._id ? '(You)' : ''}
+                      </span>
+                    </label>
+
+                    {isChecked && splitMode === 'equal' && parsedAmount > 0 && (
+                      <span
+                        className="text-xs font-bold shrink-0"
+                        style={{ color: participantColor }}
+                      >
                         {formatMMK(perPersonShare)}
                       </span>
                     )}
-                  </label>
+
+                    {isChecked && splitMode === 'custom' && (
+                      <div className="relative w-32 sm:w-36 shrink-0">
+                        <input
+                          type="number"
+                          step="any"
+                          min="0"
+                          max={parsedAmount > 0 ? parsedAmount : undefined}
+                          placeholder="0"
+                          value={customAmounts[u._id] ?? ''}
+                          onChange={(e) => handleCustomInputChange(u._id, e.target.value)}
+                          className="w-full pl-2.5 pr-10 py-1.5 text-xs bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold text-right transition"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-black text-[var(--text-muted)] pointer-events-none">
+                          MMK
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
-
-            {/* Split breakdown banner */}
-            {parsedAmount > 0 && numParticipants > 0 && (
-              <p className="mt-2 text-xs text-[var(--text-muted)] text-right">
-                {formatMMK(parsedAmount)} split between {numParticipants} roommates ={' '}
-                <strong className="text-[var(--accent)] font-bold">{formatMMK(perPersonShare)} each</strong>
-              </p>
-            )}
           </div>
 
+          {/* Interactive Glass Tube Split Bar */}
+          <SplitBar
+            participants={splitBarParticipants}
+            totalAmount={parsedAmount}
+            mode={splitMode}
+            onDragChange={handleCustomDragChange}
+            onSetSingleAmount={handleSetSingleAmountFromBar}
+            onSetTotalAmount={(nextTotal) => setAmount(String(round2(nextTotal)))}
+            onEqualize={handleEqualizeCustom}
+          />
+
           {/* Submit Buttons */}
-          <div className="pt-2 flex items-center justify-end gap-3">
+          <div className="pt-1 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}

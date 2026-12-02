@@ -39,6 +39,25 @@ const expenseSchema = new mongoose.Schema(
         required: true,
       },
     ],
+    splitType: {
+      type: String,
+      enum: ['equal', 'custom'],
+      default: 'equal',
+    },
+    customSplits: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          required: true,
+        },
+        amount: {
+          type: Number,
+          required: true,
+          min: [0, 'Split amount cannot be negative'],
+        },
+      },
+    ],
     date: {
       type: Date,
       default: Date.now,

@@ -35,6 +35,22 @@ const serializeUser = (userDoc, userMap) => {
   return userMap[id] || { _id: id, name: 'Unknown', email: '', avatarColor: '#7f8c8d' };
 };
 
+const getExpenseParticipantIds = (exp) => {
+  if (exp.splitType === 'custom' && Array.isArray(exp.customSplits) && exp.customSplits.length > 0) {
+    return exp.customSplits.map((s) => toIdString(s.user));
+  }
+  return (exp.splitBetween || []).map(toIdString);
+};
+
+const getParticipantShare = (exp, targetUserId) => {
+  if (exp.splitType === 'custom' && Array.isArray(exp.customSplits) && exp.customSplits.length > 0) {
+    const entry = exp.customSplits.find((s) => toIdString(s.user) === targetUserId);
+    return entry ? Number(entry.amount) || 0 : 0;
+  }
+  const splitIds = (exp.splitBetween || []).map(toIdString);
+  return splitIds.length > 0 ? exp.amount / splitIds.length : 0;
+};
+
 /**
  * Compute FIFO unsettled expense records and settlement/offset history
  * for a pair of users (idA, idB).
@@ -69,7 +85,7 @@ export function computePairwiseBreakdown({
   // Expenses involving both users directly (one paid, the other is in splitBetween)
   const sharedExpenses = expenses.filter((exp) => {
     const payerId = toIdString(exp.paidBy);
-    const splitIds = (exp.splitBetween || []).map(toIdString);
+    const splitIds = getExpenseParticipantIds(exp);
     if (splitIds.length === 0) return false;
     return (
       (payerId === idA && splitIds.includes(idB)) ||
@@ -79,8 +95,10 @@ export function computePairwiseBreakdown({
 
   if (!debtorId || !creditorId || netAmount <= 0.01) {
     const settledExpenses = [...sharedExpenses].sort(compareDesc).map((exp) => {
-      const splitIds = exp.splitBetween || [];
-      const share = splitIds.length > 0 ? exp.amount / splitIds.length : 0;
+      const splitIds = getExpenseParticipantIds(exp);
+      const payerId = toIdString(exp.paidBy);
+      const otherId = payerId === idA ? idB : idA;
+      const share = getParticipantShare(exp, otherId);
       return {
         _id: toIdString(exp._id),
         title: exp.title,
@@ -89,6 +107,7 @@ export function computePairwiseBreakdown({
         createdAt: exp.createdAt,
         notes: exp.notes || '',
         totalExpenseAmount: round2(exp.amount),
+        splitType: exp.splitType || 'equal',
         splitCount: splitIds.length,
         paidBy: serializeUser(exp.paidBy, userMap),
         originalShare: round2(share),
@@ -124,7 +143,8 @@ export function computePairwiseBreakdown({
     .filter((exp) => toIdString(exp.paidBy) === debtorId)
     .sort(compareDesc)
     .map((exp) => {
-      const splitCount = (exp.splitBetween || []).length || 1;
+      const splitCount = getExpenseParticipantIds(exp).length || 1;
+      const offsetShare = getParticipantShare(exp, creditorId);
       return {
         _id: toIdString(exp._id),
         title: exp.title,
@@ -133,15 +153,15 @@ export function computePairwiseBreakdown({
         createdAt: exp.createdAt,
         notes: exp.notes || '',
         totalExpenseAmount: round2(exp.amount),
+        splitType: exp.splitType || 'equal',
         splitCount,
         paidBy: serializeUser(exp.paidBy, userMap),
-        offsetShare: round2(exp.amount / splitCount),
+        offsetShare: round2(offsetShare),
       };
     });
 
   const grossOwed = creditorPaidExpenses.reduce((sum, exp) => {
-    const splitCount = (exp.splitBetween || []).length || 1;
-    return sum + exp.amount / splitCount;
+    return sum + getParticipantShare(exp, debtorId);
   }, 0);
 
   // Total debt already cleared via settlements and counter-expenses
@@ -149,8 +169,8 @@ export function computePairwiseBreakdown({
   let remainingCover = totalCovered;
 
   const allocated = creditorPaidExpenses.map((exp) => {
-    const splitCount = (exp.splitBetween || []).length || 1;
-    const share = exp.amount / splitCount;
+    const splitCount = getExpenseParticipantIds(exp).length || 1;
+    const share = getParticipantShare(exp, debtorId);
     const paidPortion = Math.min(share, remainingCover);
     remainingCover = Math.max(0, remainingCover - paidPortion);
     const remainingShare = Math.max(0, share - paidPortion);
@@ -167,6 +187,7 @@ export function computePairwiseBreakdown({
       createdAt: exp.createdAt,
       notes: exp.notes || '',
       totalExpenseAmount: round2(exp.amount),
+      splitType: exp.splitType || 'equal',
       splitCount,
       paidBy: serializeUser(exp.paidBy, userMap),
       originalShare: originalRounded,

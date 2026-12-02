@@ -417,7 +417,9 @@ export default function ExpenseList({
                           </span>
                           <span className="flex items-center gap-1 text-[var(--text-muted)]">
                             <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
-                            Split {splitCount} ways ({formatNumber(item.amount / splitCount)} MMK ea)
+                            {item.splitType === 'custom'
+                              ? `Custom split (${splitCount} people)`
+                              : `Split ${splitCount} ways (${formatNumber(item.amount / splitCount)} MMK ea)`}
                           </span>
                         </div>
                       </div>

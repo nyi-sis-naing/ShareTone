@@ -257,7 +257,9 @@ export default function PairwiseBreakdownModal({
                               <span>Paid by {payerLabel}</span>
                               <span>•</span>
                               <span>
-                                Bill {formatNumber(rec.totalExpenseAmount)} MMK ÷ {rec.splitCount}
+                                {rec.splitType === 'custom'
+                                  ? `Custom split • Bill ${formatNumber(rec.totalExpenseAmount)} MMK`
+                                  : `Bill ${formatNumber(rec.totalExpenseAmount)} MMK ÷ ${rec.splitCount}`}
                               </span>
                             </p>
                           </div>

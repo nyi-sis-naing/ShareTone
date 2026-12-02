@@ -45,6 +45,28 @@ export const getBalances = async (req, res) => {
     // 1. Process Expenses
     expenses.forEach((expense) => {
       const payerId = expense.paidBy.toString();
+
+      if (
+        expense.splitType === 'custom' &&
+        Array.isArray(expense.customSplits) &&
+        expense.customSplits.length > 0
+      ) {
+        expense.customSplits.forEach((entry) => {
+          const participantId = entry.user?.toString();
+          const share = Number(entry.amount) || 0;
+          if (
+            participantId &&
+            participantId !== payerId &&
+            share > 0 &&
+            debts[participantId] &&
+            debts[participantId][payerId] !== undefined
+          ) {
+            debts[participantId][payerId] += share;
+          }
+        });
+        return;
+      }
+
       const splitBetween = (expense.splitBetween || []).map((id) => id.toString());
 
       if (splitBetween.length === 0) return;

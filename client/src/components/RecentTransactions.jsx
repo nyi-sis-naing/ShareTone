@@ -254,7 +254,10 @@ export default function RecentTransactions({
                       {isSettlement ? (
                         <span>To {item.receiver?.name}</span>
                       ) : (
-                        <span>{isPayerMe ? 'You' : item.paidBy?.name} • {splitCount}w</span>
+                        <span>
+                          {isPayerMe ? 'You' : item.paidBy?.name} •{' '}
+                          {item.splitType === 'custom' ? 'Custom' : `${splitCount}w`}
+                        </span>
                       )}
                     </p>
                   </div>
@@ -353,7 +356,11 @@ export default function RecentTransactions({
                           <span className="text-[var(--text-dimmer)]">•</span>
                           <span className="flex items-center gap-1">
                             <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
-                            <span>Split {splitCount} ways</span>
+                            <span>
+                              {item.splitType === 'custom'
+                                ? `Custom split (${splitCount})`
+                                : `Split ${splitCount} ways`}
+                            </span>
                           </span>
                         </>
                       )}
