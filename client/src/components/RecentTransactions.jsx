@@ -7,6 +7,8 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ShoppingBag,
   Zap,
   Building2,
@@ -18,6 +20,8 @@ import {
   CheckCircle2,
   Users,
   Sparkles,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { formatNumber } from '../utils/format';
 import { formatRelativeTime, isWithinLastDays } from '../utils/date';
@@ -43,9 +47,17 @@ export default function RecentTransactions({
   maxItems = 5,
   daysWindow = 7,
   onAddExpenseClick,
+  onEditActivity,
+  onDeleteActivity,
+  deletingId = null,
 }) {
   const [viewMode, setViewMode] = useState(initialViewMode);
+  const [expandedItemIds, setExpandedItemIds] = useState({});
   const scrollContainerRef = useRef(null);
+
+  const toggleExpandItems = (id) => {
+    setExpandedItemIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   // Combine, filter to the last 7 days, and take up to maxItems
   const recentItems = useMemo(() => {
@@ -260,19 +272,36 @@ export default function RecentTransactions({
                         </span>
                       )}
                     </p>
+                    {item.createdBy?.name && (
+                      <p className="text-[9px] sm:text-[10px] text-[var(--text-dimmer)] truncate mt-0.5">
+                        Added by {item.createdBy._id === currentUser?._id ? 'You' : item.createdBy.name}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                {/* Middle: Relative time badge right-aligned above the dividing line */}
-                <div className="flex justify-end mt-2.5 mb-1">
-                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--bg-deep)] text-[var(--text-muted)] border border-[var(--border)]">
+                {/* Middle: Item count + Edited badge + Relative time badge */}
+                <div className="flex items-center justify-between gap-1.5 mt-2.5 mb-1">
+                  <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                    {!isSettlement && Array.isArray(item.items) && item.items.length > 0 && (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/30 shrink-0">
+                        {item.items.length} items
+                      </span>
+                    )}
+                    {(item.editHistory?.length > 0 || item.isEdited) && (
+                      <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                        Edited
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--bg-deep)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
                     {relativeTime}
                   </span>
                 </div>
 
-                {/* Bottom Row: Amount in MMK & Details arrow */}
-                <div className="pt-2 border-t border-[var(--border)]/80 flex items-center justify-between">
-                  <div className="flex items-baseline gap-1">
+                {/* Bottom Row: Amount in MMK & Quick actions */}
+                <div className="pt-2 border-t border-[var(--border)]/80 flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-1 min-w-0">
                     <span
                       className={`text-sm sm:text-base font-black tracking-tight ${
                         isSettlement ? 'text-[var(--positive)]' : 'text-[var(--accent)]'
@@ -289,10 +318,43 @@ export default function RecentTransactions({
                     </span>
                   </div>
 
-                  <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-dimmer)] group-hover:text-[var(--accent)] transition-colors flex items-center gap-0.5">
-                    <span>Details</span>
-                    <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                  </span>
+                  {onEditActivity || onDeleteActivity ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {onEditActivity && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditActivity(item);
+                          }}
+                          disabled={deletingId === item._id}
+                          className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                          title={isSettlement ? 'Edit settlement' : 'Edit expense'}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {onDeleteActivity && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteActivity(item);
+                          }}
+                          disabled={deletingId === item._id}
+                          className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                          title={isSettlement ? 'Delete settlement' : 'Delete expense'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-[10px] sm:text-[11px] font-bold text-[var(--text-dimmer)] group-hover:text-[var(--accent)] transition-colors flex items-center gap-0.5">
+                      <span>Details</span>
+                      <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  )}
                 </div>
               </div>
             );
@@ -311,84 +373,177 @@ export default function RecentTransactions({
               : item.paidBy?._id === currentUser?._id;
             const splitCount = item.splitBetween?.length || 1;
             const relativeTime = formatRelativeTime(item.createdAt || item.date);
+            const itemEntries = !isSettlement && Array.isArray(item.items) ? item.items : [];
+            const hasMultipleItems = itemEntries.length > 0;
+            const isItemsExpanded = Boolean(expandedItemIds[item._id]);
 
             return (
               <div
                 key={`recent-list-${item.activityType}-${item._id}`}
                 onClick={() => onSelectActivity && onSelectActivity(item)}
-                className="p-3.5 sm:p-4 hover:bg-[var(--bg-elevated)]/60 transition flex items-center justify-between gap-3 cursor-pointer group"
+                className="p-3.5 sm:p-4 hover:bg-[var(--bg-elevated)]/60 transition cursor-pointer group"
               >
-                {/* Left side: Icon + Title & Info */}
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition group-hover:scale-105 ${
-                      isSettlement
-                        ? 'bg-[var(--positive)]/15 text-[var(--positive)] border-[var(--positive)]/30'
-                        : 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/30'
-                    }`}
-                  >
-                    <IconComponent className="w-4 h-4 stroke-[2.25]" />
+                <div className="flex items-center justify-between gap-3">
+                  {/* Left side: Icon + Title & Info */}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition group-hover:scale-105 ${
+                        isSettlement
+                          ? 'bg-[var(--positive)]/15 text-[var(--positive)] border-[var(--positive)]/30'
+                          : 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/30'
+                      }`}
+                    >
+                      <IconComponent className="w-4 h-4 stroke-[2.25]" />
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-extrabold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors">
+                          {isSettlement
+                            ? `${item.payer?.name} paid ${item.receiver?.name}`
+                            : item.title}
+                        </h4>
+                        {hasMultipleItems && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleExpandItems(item._id);
+                            }}
+                            className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)]/20 transition shrink-0"
+                            title={isItemsExpanded ? 'Hide items' : 'Show items'}
+                          >
+                            <span>{itemEntries.length} items</span>
+                            {isItemsExpanded ? (
+                              <ChevronUp className="w-3 h-3" />
+                            ) : (
+                              <ChevronDown className="w-3 h-3" />
+                            )}
+                          </button>
+                        )}
+                        {(item.editHistory?.length > 0 || item.isEdited) && (
+                          <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30 shrink-0">
+                            Edited
+                          </span>
+                        )}
+                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--bg-deep)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
+                          {relativeTime}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5 flex-wrap">
+                        {isSettlement ? (
+                          <span>Settlement repayment</span>
+                        ) : (
+                          <>
+                            <span>
+                              Paid by{' '}
+                              <strong className="text-[var(--text-primary)] font-semibold">
+                                {isPayerMe ? 'You' : item.paidBy?.name}
+                              </strong>
+                            </span>
+                            <span className="text-[var(--text-dimmer)]">•</span>
+                            <span className="flex items-center gap-1">
+                              <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
+                              <span>
+                                {item.splitType === 'custom'
+                                  ? `Custom split (${splitCount})`
+                                  : `Split ${splitCount} ways`}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                        {item.createdBy?.name && (
+                          <>
+                            <span className="text-[var(--text-dimmer)]">•</span>
+                            <span className="text-[var(--text-dimmer)]">
+                              Added by {item.createdBy._id === currentUser?._id ? 'You' : item.createdBy.name}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-extrabold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors">
-                        {isSettlement
-                          ? `${item.payer?.name} paid ${item.receiver?.name}`
-                          : item.title}
-                      </h4>
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--bg-deep)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
-                        {relativeTime}
+                  {/* Right side: Amount & actions */}
+                  <div className="text-right shrink-0 flex items-center gap-2 sm:gap-2.5">
+                    <div className="flex items-baseline justify-end gap-1">
+                      <span
+                        className={`font-black text-sm sm:text-base ${
+                          isSettlement ? 'text-[var(--positive)]' : 'text-[var(--accent)]'
+                        }`}
+                      >
+                        {formatNumber(item.amount)}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold ${
+                          isSettlement ? 'text-[var(--positive)]/80' : 'text-[var(--accent)]/80'
+                        }`}
+                      >
+                        MMK
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
-                      {isSettlement ? (
-                        <span>Settlement repayment</span>
-                      ) : (
-                        <>
-                          <span>
-                            Paid by{' '}
-                            <strong className="text-[var(--text-primary)] font-semibold">
-                              {isPayerMe ? 'You' : item.paidBy?.name}
-                            </strong>
-                          </span>
-                          <span className="text-[var(--text-dimmer)]">•</span>
-                          <span className="flex items-center gap-1">
-                            <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
-                            <span>
-                              {item.splitType === 'custom'
-                                ? `Custom split (${splitCount})`
-                                : `Split ${splitCount} ways`}
-                            </span>
-                          </span>
-                        </>
-                      )}
-                    </div>
+                    {onEditActivity || onDeleteActivity ? (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {onEditActivity && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditActivity(item);
+                            }}
+                            disabled={deletingId === item._id}
+                            className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                            title={isSettlement ? 'Edit settlement' : 'Edit expense'}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {onDeleteActivity && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteActivity(item);
+                            }}
+                            disabled={deletingId === item._id}
+                            className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                            title={isSettlement ? 'Delete settlement' : 'Delete expense'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--text-dimmer)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all hidden sm:block" />
+                    )}
                   </div>
                 </div>
 
-                {/* Right side: Amount & details action */}
-                <div className="text-right shrink-0 flex items-center gap-2 sm:gap-3">
-                  <div className="flex items-baseline justify-end gap-1">
-                    <span
-                      className={`font-black text-sm sm:text-base ${
-                        isSettlement ? 'text-[var(--positive)]' : 'text-[var(--accent)]'
-                      }`}
-                    >
-                      {formatNumber(item.amount)}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold ${
-                        isSettlement ? 'text-[var(--positive)]/80' : 'text-[var(--accent)]/80'
-                      }`}
-                    >
-                      MMK
-                    </span>
+                {hasMultipleItems && isItemsExpanded && (
+                  <div
+                    className="mt-2.5 ml-12 p-2.5 rounded-lg bg-[var(--bg-deep)] border border-[var(--border)] space-y-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {itemEntries.map((subItem, idx) => (
+                      <div
+                        key={subItem._id || `${subItem.name}-${idx}`}
+                        className="flex items-center justify-between gap-3 text-xs"
+                      >
+                        <span className="text-[var(--text-primary)] font-medium truncate">
+                          {subItem.name}
+                        </span>
+                        <span className="text-[var(--text-bright)] font-bold shrink-0">
+                          {formatNumber(subItem.amount)}{' '}
+                          <span className="text-[10px] text-[var(--text-muted)] font-bold">
+                            MMK
+                          </span>
+                        </span>
+                      </div>
+                    ))}
                   </div>
-
-                  <ArrowRight className="w-3.5 h-3.5 text-[var(--text-dimmer)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all hidden sm:block" />
-                </div>
+                )}
               </div>
             );
           })}

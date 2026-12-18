@@ -16,6 +16,7 @@
 - [ ] Login with Google (OAuth)
 - [ ] Invite system — share a link → friend joins your group
 - [ ] Clear permission model — users can only see their own or related transactions (not strangers' data)
+- [ ] Choosing your own color of oneself - uses :: color when custom splitting (most important), profile default color (important), theme color (optional)
 
 ---
 
@@ -28,13 +29,15 @@
 ---
 
 ## 💸 Expenses & Splitting
-- [ ] Add / Edit / Delete a transaction
+- [x] Add / Edit / Delete a transaction
 - [ ] **Expense Distributor** — Expense distribution
 
 - [ ] **Categories for expenses** (Groceries, Rent, Dining, etc.)
+  - [ ] Categories --- loan , borrow , split
 - [ ] **Notes / receipts on expenses**
 - [x] **View recent added transactions on the home page**
-- [ ] **Who added what** - those transactions must have their creator name on them
+- [x] **Who added what** - those transactions must have their creator name on them
+- [x] **Multiple Items** - on the expense list , sometimes there can be multiple things to split , like that night , we bought eggs , and a snack , and if i were to add them i gotta make two separate records , which is a hassale , so i am thinking like there should be a feature to add multiple items in a single transaction.
 - [x] **Transaction history with filters**
 - [x] **In Group template** , let say there is a card saying that i owe ko nyi 3000 MMKs , but i have no ideas what is it that i owe him on , so i am thinking like there should be records that are not already seteled , when i clicked on it it will show the list of transactions that are not already setelled.but the setellment we do are just put in cash amount and the corresponding amount is reduced. soooo we will show records , let say i owe 3000 , to ko Nyi , 2000 is for that latest record for that snack or eggs , and in that latest 3000 is for another , so on the Ui we would show the 3000 record but i will also show that only 1000 left to paid.
 
@@ -46,6 +49,8 @@
   - **Equal split** (everyone pays the same)
   - **Custom split** (each person pays a different amount)
   - **"On-the-spot" split** — e.g. dinner total 12,000 Ks, each of 3 people paid their own 4,000 Ks → no one is in debt, but it still logs as a shared expense for record keeping
+- [ ] **Expense types** - loan , borrow , split 
+- [ ] **Debt Transfer** - on settlement 
 ---
 
 ## 📊 Personal Expense Tracker on a branch

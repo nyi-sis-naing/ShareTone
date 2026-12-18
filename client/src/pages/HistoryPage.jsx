@@ -4,25 +4,36 @@ import { useAuth } from '../context/AuthContext';
 import ExpenseList from '../components/ExpenseList';
 import RecentTransactions from '../components/RecentTransactions';
 import ActivityDetailModal from '../components/ActivityDetailModal';
+import AddExpenseModal from '../components/AddExpenseModal';
+import SettleUpModal from '../components/SettleUpModal';
 import { History, RefreshCw, Loader2 } from 'lucide-react';
 
 export default function HistoryPage() {
   const { user } = useAuth();
   const [expenses, setExpenses] = useState([]);
   const [settlements, setSettlements] = useState([]);
+  const [householdUsers, setHouseholdUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
+  // Edit modals state
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [expenseToEdit, setExpenseToEdit] = useState(null);
+  const [isSettlementModalOpen, setIsSettlementModalOpen] = useState(false);
+  const [settlementToEdit, setSettlementToEdit] = useState(null);
+
   const fetchHistoryData = useCallback(async () => {
     try {
-      const [expRes, setRes] = await Promise.all([
+      const [expRes, setRes, usrRes] = await Promise.all([
         api.get('/expenses'),
         api.get('/settlements'),
+        api.get('/users'),
       ]);
       if (expRes.data.success) setExpenses(expRes.data.expenses || []);
       if (setRes.data.success) setSettlements(setRes.data.settlements || []);
+      if (usrRes.data.success) setHouseholdUsers(usrRes.data.users || []);
     } catch (err) {
       console.error('Failed to load history data:', err);
     } finally {
@@ -44,7 +55,31 @@ export default function HistoryPage() {
     setExpenses((prev) => prev.filter((e) => e._id !== deletedId));
   };
 
-  const handleDeleteFromRecent = async (id, title) => {
+  const handleSettlementDeleted = (deletedId) => {
+    setSettlements((prev) => prev.filter((s) => s._id !== deletedId));
+  };
+
+  const handleStartEditExpense = (expense) => {
+    setSelectedActivity(null);
+    setExpenseToEdit(expense);
+    setIsExpenseModalOpen(true);
+  };
+
+  const handleStartEditSettlement = (settlement) => {
+    setSelectedActivity(null);
+    setSettlementToEdit(settlement);
+    setIsSettlementModalOpen(true);
+  };
+
+  const handleEditActivity = (item) => {
+    if (item.activityType === 'settlement') {
+      handleStartEditSettlement(item);
+    } else {
+      handleStartEditExpense(item);
+    }
+  };
+
+  const handleDeleteExpense = async (id, title) => {
     if (!window.confirm(`Are you sure you want to delete "${title}"?`)) {
       return;
     }
@@ -63,6 +98,37 @@ export default function HistoryPage() {
       alert(err.response?.data?.message || 'Failed to delete expense');
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleDeleteSettlement = async (id, label) => {
+    if (!window.confirm(`Are you sure you want to delete settlement "${label}"?`)) {
+      return;
+    }
+
+    setDeletingId(id);
+    try {
+      const res = await api.delete(`/settlements/${id}`);
+      if (res.data?.success) {
+        if (selectedActivity && selectedActivity._id === id) {
+          setSelectedActivity(null);
+        }
+        handleSettlementDeleted(id);
+      }
+    } catch (err) {
+      console.error('Failed to delete settlement:', err);
+      alert(err.response?.data?.message || 'Failed to delete settlement');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleDeleteActivity = (item) => {
+    if (item.activityType === 'settlement') {
+      const label = `${item.payer?.name || 'Someone'} paid ${item.receiver?.name || 'Someone'}`;
+      handleDeleteSettlement(item._id, label);
+    } else {
+      handleDeleteExpense(item._id, item.title);
     }
   };
 
@@ -108,6 +174,9 @@ export default function HistoryPage() {
             settlements={settlements}
             currentUser={user}
             onSelectActivity={setSelectedActivity}
+            onEditActivity={handleEditActivity}
+            onDeleteActivity={handleDeleteActivity}
+            deletingId={deletingId}
             initialViewMode="list"
             allowModeSwitch={false}
             showViewAllLink={false}
@@ -120,7 +189,11 @@ export default function HistoryPage() {
               settlements={settlements}
               currentUser={user}
               onExpenseDeleted={handleExpenseDeleted}
+              onSettlementDeleted={handleSettlementDeleted}
               onHistoryCleared={fetchHistoryData}
+              onEditActivity={handleEditActivity}
+              onDeleteActivity={handleDeleteActivity}
+              deletingId={deletingId}
             />
           </div>
         </div>
@@ -131,8 +204,37 @@ export default function HistoryPage() {
         activity={selectedActivity}
         onClose={() => setSelectedActivity(null)}
         currentUser={user}
-        onDeleteExpense={handleDeleteFromRecent}
+        onEditExpense={handleStartEditExpense}
+        onDeleteExpense={handleDeleteExpense}
+        onEditSettlement={handleStartEditSettlement}
+        onDeleteSettlement={handleDeleteSettlement}
         isDeleting={deletingId === selectedActivity?._id}
+      />
+
+      {/* Edit Expense Modal */}
+      <AddExpenseModal
+        isOpen={isExpenseModalOpen}
+        onClose={() => {
+          setIsExpenseModalOpen(false);
+          setExpenseToEdit(null);
+        }}
+        users={householdUsers}
+        currentUser={user}
+        expenseToEdit={expenseToEdit}
+        onExpenseUpdated={fetchHistoryData}
+      />
+
+      {/* Edit Settlement Modal */}
+      <SettleUpModal
+        isOpen={isSettlementModalOpen}
+        onClose={() => {
+          setIsSettlementModalOpen(false);
+          setSettlementToEdit(null);
+        }}
+        users={householdUsers}
+        currentUser={user}
+        settlementToEdit={settlementToEdit}
+        onSettlementUpdated={fetchHistoryData}
       />
     </div>
   );

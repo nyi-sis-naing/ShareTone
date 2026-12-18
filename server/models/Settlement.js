@@ -26,6 +26,46 @@ const settlementSchema = new mongoose.Schema(
       trim: true,
       default: 'Payment settled',
     },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    editedAt: {
+      type: Date,
+      default: null,
+    },
+    editHistory: [
+      {
+        editedBy: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          default: null,
+        },
+        editedAt: {
+          type: Date,
+          default: Date.now,
+        },
+        previousState: {
+          payer: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+          },
+          receiver: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+          },
+          amount: Number,
+          date: Date,
+          notes: String,
+        },
+      },
+    ],
   },
   {
     timestamps: true,

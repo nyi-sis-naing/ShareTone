@@ -51,6 +51,15 @@ const getParticipantShare = (exp, targetUserId) => {
   return splitIds.length > 0 ? exp.amount / splitIds.length : 0;
 };
 
+const serializeItems = (items = []) =>
+  Array.isArray(items)
+    ? items.map((item) => ({
+        _id: item._id ? toIdString(item._id) : undefined,
+        name: item.name || '',
+        amount: round2(Number(item.amount) || 0),
+      }))
+    : [];
+
 /**
  * Compute FIFO unsettled expense records and settlement/offset history
  * for a pair of users (idA, idB).
@@ -80,6 +89,10 @@ export function computePairwiseBreakdown({
       notes: s.notes || '',
       payer: serializeUser(s.payer, userMap),
       receiver: serializeUser(s.receiver, userMap),
+      createdBy: s.createdBy ? serializeUser(s.createdBy, userMap) : null,
+      updatedBy: s.updatedBy ? serializeUser(s.updatedBy, userMap) : null,
+      editedAt: s.editedAt || null,
+      isEdited: Array.isArray(s.editHistory) && s.editHistory.length > 0,
     }));
 
   // Expenses involving both users directly (one paid, the other is in splitBetween)
@@ -102,6 +115,7 @@ export function computePairwiseBreakdown({
       return {
         _id: toIdString(exp._id),
         title: exp.title,
+        items: serializeItems(exp.items),
         category: exp.category,
         date: exp.date,
         createdAt: exp.createdAt,
@@ -110,6 +124,10 @@ export function computePairwiseBreakdown({
         splitType: exp.splitType || 'equal',
         splitCount: splitIds.length,
         paidBy: serializeUser(exp.paidBy, userMap),
+        createdBy: exp.createdBy ? serializeUser(exp.createdBy, userMap) : null,
+        updatedBy: exp.updatedBy ? serializeUser(exp.updatedBy, userMap) : null,
+        editedAt: exp.editedAt || null,
+        isEdited: Array.isArray(exp.editHistory) && exp.editHistory.length > 0,
         originalShare: round2(share),
         paidAmount: round2(share),
         remainingAmount: 0,
@@ -148,6 +166,7 @@ export function computePairwiseBreakdown({
       return {
         _id: toIdString(exp._id),
         title: exp.title,
+        items: serializeItems(exp.items),
         category: exp.category,
         date: exp.date,
         createdAt: exp.createdAt,
@@ -156,6 +175,10 @@ export function computePairwiseBreakdown({
         splitType: exp.splitType || 'equal',
         splitCount,
         paidBy: serializeUser(exp.paidBy, userMap),
+        createdBy: exp.createdBy ? serializeUser(exp.createdBy, userMap) : null,
+        updatedBy: exp.updatedBy ? serializeUser(exp.updatedBy, userMap) : null,
+        editedAt: exp.editedAt || null,
+        isEdited: Array.isArray(exp.editHistory) && exp.editHistory.length > 0,
         offsetShare: round2(offsetShare),
       };
     });
@@ -182,6 +205,7 @@ export function computePairwiseBreakdown({
     return {
       _id: toIdString(exp._id),
       title: exp.title,
+      items: serializeItems(exp.items),
       category: exp.category,
       date: exp.date,
       createdAt: exp.createdAt,
@@ -190,6 +214,10 @@ export function computePairwiseBreakdown({
       splitType: exp.splitType || 'equal',
       splitCount,
       paidBy: serializeUser(exp.paidBy, userMap),
+      createdBy: exp.createdBy ? serializeUser(exp.createdBy, userMap) : null,
+      updatedBy: exp.updatedBy ? serializeUser(exp.updatedBy, userMap) : null,
+      editedAt: exp.editedAt || null,
+      isEdited: Array.isArray(exp.editHistory) && exp.editHistory.length > 0,
       originalShare: originalRounded,
       paidAmount: paidRounded,
       remainingAmount: remainingRounded,

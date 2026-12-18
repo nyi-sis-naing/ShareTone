@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
-import { X, CheckCircle, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { X, CheckCircle, ArrowRight, AlertCircle, Loader2, Pencil, UserCheck } from 'lucide-react';
+import { getTodayDateString, toDateInputString } from '../utils/date';
+import CustomDatePicker from './CustomDatePicker';
+
+const getId = (val) => (val && typeof val === 'object' ? val._id : val) || '';
 
 export default function SettleUpModal({
   isOpen,
@@ -10,31 +14,57 @@ export default function SettleUpModal({
   prefillPair,
   currentUser,
   onSettled,
+  settlementToEdit = null,
+  onSettlementUpdated,
 }) {
+  const isEditMode = Boolean(settlementToEdit);
+
   const [payer, setPayer] = useState('');
   const [receiver, setReceiver] = useState('');
   const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(getTodayDateString());
   const [notes, setNotes] = useState('Payment settled via Venmo/Cash');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const originalValues = useMemo(() => {
+    if (!settlementToEdit) return null;
+    return {
+      payer: getId(settlementToEdit.payer),
+      receiver: getId(settlementToEdit.receiver),
+      amount: settlementToEdit.amount != null ? String(settlementToEdit.amount) : '',
+      date: toDateInputString(settlementToEdit.date),
+      notes: settlementToEdit.notes || '',
+    };
+  }, [settlementToEdit]);
+
   useEffect(() => {
-    if (isOpen) {
-      setError('');
-      if (prefillPair?.debtor && prefillPair?.creditor) {
-        setPayer(prefillPair.debtor._id);
-        setReceiver(prefillPair.creditor._id);
-        setAmount(prefillPair.amount > 0 ? String(prefillPair.amount) : '');
-        setNotes(`Paid ${prefillPair.creditor.name} via KBZPay / Cash`);
-      } else {
-        const otherUser = users.find((u) => u._id !== currentUser?._id) || users[1];
-        setPayer(currentUser?._id || users[0]?._id || '');
-        setReceiver(otherUser?._id || '');
-        setAmount('');
-        setNotes('Payment settled');
-      }
+    if (!isOpen) return;
+
+    setError('');
+    if (settlementToEdit && originalValues) {
+      setPayer(originalValues.payer);
+      setReceiver(originalValues.receiver);
+      setAmount(originalValues.amount);
+      setDate(originalValues.date);
+      setNotes(originalValues.notes);
+      return;
     }
-  }, [isOpen, prefillPair, currentUser, users]);
+
+    setDate(getTodayDateString());
+    if (prefillPair?.debtor && prefillPair?.creditor) {
+      setPayer(prefillPair.debtor._id);
+      setReceiver(prefillPair.creditor._id);
+      setAmount(prefillPair.amount > 0 ? String(prefillPair.amount) : '');
+      setNotes(`Paid ${prefillPair.creditor.name} via KBZPay / Cash`);
+    } else {
+      const otherUser = users.find((u) => u._id !== currentUser?._id) || users[1];
+      setPayer(currentUser?._id || users[0]?._id || '');
+      setReceiver(otherUser?._id || '');
+      setAmount('');
+      setNotes('Payment settled');
+    }
+  }, [isOpen, settlementToEdit, originalValues, prefillPair, currentUser, users]);
 
   if (!isOpen) return null;
 
@@ -58,21 +88,32 @@ export default function SettleUpModal({
     setLoading(true);
     setError('');
 
-    try {
-      const res = await api.post('/settlements', {
-        payer,
-        receiver,
-        amount: parsedAmount,
-        notes: notes.trim(),
-      });
+    const payload = {
+      payer,
+      receiver,
+      amount: parsedAmount,
+      date: date || getTodayDateString(),
+      notes: notes.trim(),
+    };
 
-      if (res.data.success) {
-        if (onSettled) onSettled();
-        onClose();
+    try {
+      if (isEditMode) {
+        const res = await api.put(`/settlements/${settlementToEdit._id}`, payload);
+        if (res.data.success) {
+          if (onSettlementUpdated) onSettlementUpdated(res.data.settlement);
+          else if (onSettled) onSettled(res.data.settlement);
+          onClose();
+        }
+      } else {
+        const res = await api.post('/settlements', payload);
+        if (res.data.success) {
+          if (onSettled) onSettled(res.data.settlement);
+          onClose();
+        }
       }
     } catch (err) {
-      console.error('Failed to record settlement:', err);
-      setError(err.response?.data?.message || 'Failed to record payment');
+      console.error(isEditMode ? 'Failed to update settlement:' : 'Failed to record settlement:', err);
+      setError(err.response?.data?.message || 'Failed to save payment');
     } finally {
       setLoading(false);
     }
@@ -88,9 +129,18 @@ export default function SettleUpModal({
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-deep)]/80 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[var(--positive)]/15 text-[var(--positive)] flex items-center justify-center border border-[var(--positive)]/30">
-              <CheckCircle className="w-4 h-4" />
+              {isEditMode ? <Pencil className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-[var(--text-bright)]">Settle Up Balance</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-bright)]">
+                {isEditMode ? 'Edit Settlement' : 'Settle Up Balance'}
+              </h2>
+              {isEditMode && settlementToEdit?.editHistory?.length > 0 && (
+                <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                  Edited
+                </span>
+              )}
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -103,6 +153,27 @@ export default function SettleUpModal({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto">
+          {isEditMode ? (
+            <div className="px-3 py-2 bg-[var(--bg-deep)] border border-[var(--border)] rounded-lg text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2 flex-wrap">
+              <span>Current values are prefilled — change only what you need to fix.</span>
+              {settlementToEdit?.createdBy?.name && (
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
+                  <UserCheck className="w-3.5 h-3.5 text-[var(--positive)]" />
+                  Added by {settlementToEdit.createdBy._id === currentUser?._id ? 'You' : settlementToEdit.createdBy.name}
+                </span>
+              )}
+            </div>
+          ) : (
+            currentUser?.name && (
+              <div className="px-3 py-2 bg-[var(--bg-deep)] border border-[var(--border)] rounded-lg text-[11px] text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-[var(--positive)]" />
+                  Recorded by <strong className="text-[var(--text-primary)]">{currentUser.name} (You)</strong>
+                </span>
+              </div>
+            )
+          )}
+
           {error && (
             <div className="p-3 bg-[var(--negative)]/10 border border-[var(--negative)]/30 rounded-lg text-[var(--negative)] text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -177,26 +248,34 @@ export default function SettleUpModal({
             </div>
           </div>
 
-          {/* Amount */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
-              Settlement Amount
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                step="any"
-                min="1"
-                placeholder="0"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full pl-3.5 pr-12 py-2.5 text-base font-black text-[var(--text-bright)] bg-[var(--bg-base)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--positive)]/20 focus:border-[var(--positive)] transition"
-                required
-              />
-              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
-                MMK
-              </span>
+          {/* Amount & Date */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
+                Settlement Amount
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="any"
+                  min="1"
+                  placeholder={isEditMode && originalValues?.amount ? originalValues.amount : '0'}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="w-full pl-3.5 pr-12 py-2 text-base font-black text-[var(--text-bright)] bg-[var(--bg-base)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--positive)]/20 focus:border-[var(--positive)] transition"
+                  required
+                />
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
+                  MMK
+                </span>
+              </div>
             </div>
+
+            <CustomDatePicker
+              label="Date"
+              value={date}
+              onChange={setDate}
+            />
           </div>
 
           {/* Note / Method */}
@@ -206,7 +285,7 @@ export default function SettleUpModal({
             </label>
             <input
               type="text"
-              placeholder="e.g. Paid via Apple Pay / Cash"
+              placeholder={isEditMode && originalValues?.notes ? originalValues.notes : 'e.g. Paid via Apple Pay / Cash'}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3.5 py-2 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition"
@@ -231,8 +310,10 @@ export default function SettleUpModal({
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Recording...
+                  Saving...
                 </>
+              ) : isEditMode ? (
+                'Save Changes'
               ) : (
                 'Confirm Settlement'
               )}

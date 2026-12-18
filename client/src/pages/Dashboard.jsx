@@ -29,7 +29,9 @@ export default function Dashboard() {
 
   // Modals
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
+  const [expenseToEdit, setExpenseToEdit] = useState(null);
   const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
+  const [settlementToEdit, setSettlementToEdit] = useState(null);
   const [settlePrefillPair, setSettlePrefillPair] = useState(null);
   const [selectedPairId, setSelectedPairId] = useState(null);
   const [selectedActivity, setSelectedActivity] = useState(null);
@@ -65,19 +67,68 @@ export default function Dashboard() {
   };
 
   const handleGeneralSettle = () => {
+    setSettlementToEdit(null);
     setSettlePrefillPair(null);
     setIsSettleUpOpen(true);
   };
 
   const handlePairSettle = (pair) => {
+    setSettlementToEdit(null);
     setSettlePrefillPair(pair);
     setIsSettleUpOpen(true);
+  };
+
+  const handleOpenAddExpense = () => {
+    setExpenseToEdit(null);
+    setIsAddExpenseOpen(true);
+  };
+
+  const handleStartEditExpense = (expense) => {
+    setSelectedActivity(null);
+    setExpenseToEdit(expense);
+    setIsAddExpenseOpen(true);
+  };
+
+  const handleStartEditSettlement = (settlement) => {
+    setSelectedActivity(null);
+    setSettlePrefillPair(null);
+    setSettlementToEdit(settlement);
+    setIsSettleUpOpen(true);
+  };
+
+  const handleEditActivity = (item) => {
+    if (item.activityType === 'settlement') {
+      handleStartEditSettlement(item);
+    } else {
+      handleStartEditExpense(item);
+    }
   };
 
   const handleSelectExpenseFromPair = (expenseId) => {
     const exp = expenses.find((e) => e._id === expenseId);
     if (exp) {
       setSelectedActivity({ ...exp, activityType: 'expense' });
+    }
+  };
+
+  const handleSelectSettlementFromPair = (settlementId) => {
+    const settlement = settlements.find((s) => s._id === settlementId);
+    if (settlement) {
+      setSelectedActivity({ ...settlement, activityType: 'settlement' });
+    }
+  };
+
+  const handleEditExpenseFromPair = (expenseId) => {
+    const exp = expenses.find((e) => e._id === expenseId);
+    if (exp) {
+      handleStartEditExpense(exp);
+    }
+  };
+
+  const handleEditSettlementFromPair = (settlementId) => {
+    const settlement = settlements.find((s) => s._id === settlementId);
+    if (settlement) {
+      handleStartEditSettlement(settlement);
     }
   };
 
@@ -100,6 +151,37 @@ export default function Dashboard() {
       alert(err.response?.data?.message || 'Failed to delete expense');
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleDeleteSettlement = async (id, label) => {
+    if (!window.confirm(`Are you sure you want to delete settlement "${label}"?`)) {
+      return;
+    }
+
+    setDeletingId(id);
+    try {
+      const res = await api.delete(`/settlements/${id}`);
+      if (res.data?.success) {
+        if (selectedActivity && selectedActivity._id === id) {
+          setSelectedActivity(null);
+        }
+        fetchDashboardData();
+      }
+    } catch (err) {
+      console.error('Failed to delete settlement:', err);
+      alert(err.response?.data?.message || 'Failed to delete settlement');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleDeleteActivity = (item) => {
+    if (item.activityType === 'settlement') {
+      const label = `${item.payer?.name || 'Someone'} paid ${item.receiver?.name || 'Someone'}`;
+      handleDeleteSettlement(item._id, label);
+    } else {
+      handleDeleteExpense(item._id, item.title);
     }
   };
 
@@ -146,7 +228,7 @@ export default function Dashboard() {
             <span>Settle Up</span>
           </button>
           <button
-            onClick={() => setIsAddExpenseOpen(true)}
+            onClick={handleOpenAddExpense}
             className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)]/90 active:bg-[#68c9b8] text-[var(--on-accent)] text-sm font-black rounded-lg shadow-md shadow-[var(--accent)]/20 transition flex items-center gap-2 hover:scale-[1.02]"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
@@ -257,10 +339,13 @@ export default function Dashboard() {
         settlements={settlements}
         currentUser={user}
         onSelectActivity={setSelectedActivity}
+        onEditActivity={handleEditActivity}
+        onDeleteActivity={handleDeleteActivity}
+        deletingId={deletingId}
         initialViewMode="squares"
         allowModeSwitch={true}
         showViewAllLink={true}
-        onAddExpenseClick={() => setIsAddExpenseOpen(true)}
+        onAddExpenseClick={handleOpenAddExpense}
       />
 
       {/* 3 Distinct Pairwise Summary Cards */}
@@ -298,19 +383,29 @@ export default function Dashboard() {
       {/* Modals */}
       <AddExpenseModal
         isOpen={isAddExpenseOpen}
-        onClose={() => setIsAddExpenseOpen(false)}
+        onClose={() => {
+          setIsAddExpenseOpen(false);
+          setExpenseToEdit(null);
+        }}
         users={householdUsers}
         currentUser={user}
+        expenseToEdit={expenseToEdit}
         onExpenseAdded={fetchDashboardData}
+        onExpenseUpdated={fetchDashboardData}
       />
 
       <SettleUpModal
         isOpen={isSettleUpOpen}
-        onClose={() => setIsSettleUpOpen(false)}
+        onClose={() => {
+          setIsSettleUpOpen(false);
+          setSettlementToEdit(null);
+        }}
         users={householdUsers}
         prefillPair={settlePrefillPair}
         currentUser={user}
+        settlementToEdit={settlementToEdit}
         onSettled={fetchDashboardData}
+        onSettlementUpdated={fetchDashboardData}
       />
 
       {/* Pairwise Unsettled Transactions Breakdown Modal */}
@@ -320,6 +415,12 @@ export default function Dashboard() {
         currentUser={user}
         onSettleUp={handlePairSettle}
         onSelectExpense={handleSelectExpenseFromPair}
+        onSelectSettlement={handleSelectSettlementFromPair}
+        onEditExpense={handleEditExpenseFromPair}
+        onDeleteExpense={handleDeleteExpense}
+        onEditSettlement={handleEditSettlementFromPair}
+        onDeleteSettlement={handleDeleteSettlement}
+        deletingId={deletingId}
       />
 
       {/* Activity Detail Modal */}
@@ -327,7 +428,10 @@ export default function Dashboard() {
         activity={selectedActivity}
         onClose={() => setSelectedActivity(null)}
         currentUser={user}
+        onEditExpense={handleStartEditExpense}
         onDeleteExpense={handleDeleteExpense}
+        onEditSettlement={handleStartEditSettlement}
+        onDeleteSettlement={handleDeleteSettlement}
         isDeleting={deletingId === selectedActivity?._id}
       />
     </div>

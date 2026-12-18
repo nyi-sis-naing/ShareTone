@@ -16,6 +16,8 @@ import {
   Tag,
   Wallet,
   Calendar,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { formatMMK, formatNumber } from '../utils/format';
 import { formatShortDate } from '../utils/date';
@@ -36,8 +38,19 @@ export default function PairwiseBreakdownModal({
   currentUser,
   onSettleUp,
   onSelectExpense,
+  onSelectSettlement,
+  onEditExpense,
+  onDeleteExpense,
+  onEditSettlement,
+  onDeleteSettlement,
+  deletingId = null,
 }) {
   const [showHistory, setShowHistory] = useState(false);
+  const [expandedItemIds, setExpandedItemIds] = useState({});
+
+  const toggleExpandItems = (id) => {
+    setExpandedItemIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   if (!pair) return null;
 
@@ -218,6 +231,9 @@ export default function PairwiseBreakdownModal({
                       : 0;
                   const payerLabel =
                     rec.paidBy?._id === currentUserId ? 'You' : rec.paidBy?.name;
+                  const itemEntries = Array.isArray(rec.items) ? rec.items : [];
+                  const hasMultipleItems = itemEntries.length > 0;
+                  const isItemsExpanded = Boolean(expandedItemIds[rec._id]);
 
                   return (
                     <div
@@ -239,9 +255,32 @@ export default function PairwiseBreakdownModal({
                               <p className="text-sm font-bold text-[var(--text-bright)] truncate">
                                 {rec.title}
                               </p>
+                              {hasMultipleItems && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleExpandItems(rec._id);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)]/20 transition shrink-0"
+                                  title={isItemsExpanded ? 'Hide items' : 'Show items'}
+                                >
+                                  <span>{itemEntries.length} items</span>
+                                  {isItemsExpanded ? (
+                                    <ChevronUp className="w-3 h-3" />
+                                  ) : (
+                                    <ChevronDown className="w-3 h-3" />
+                                  )}
+                                </button>
+                              )}
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border)]">
                                 {rec.category}
                               </span>
+                              {rec.isEdited && (
+                                <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                                  Edited
+                                </span>
+                              )}
                               {rec.isPartial && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30">
                                   Partially Paid
@@ -261,37 +300,101 @@ export default function PairwiseBreakdownModal({
                                   ? `Custom split • Bill ${formatNumber(rec.totalExpenseAmount)} MMK`
                                   : `Bill ${formatNumber(rec.totalExpenseAmount)} MMK ÷ ${rec.splitCount}`}
                               </span>
+                              {rec.createdBy?.name && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-[var(--text-dimmer)]">
+                                    Added by {rec.createdBy._id === currentUserId ? 'You' : rec.createdBy.name}
+                                  </span>
+                                </>
+                              )}
                             </p>
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                          {rec.isPartial ? (
-                            <>
-                              <div className={`text-sm sm:text-base font-black ${accentClass}`}>
-                                {formatNumber(rec.remainingAmount)}{' '}
-                                <span className="text-[10px] font-bold opacity-80">MMK</span>
-                              </div>
-                              <p className="text-[11px] font-bold text-[var(--accent)]">
-                                left to pay
-                              </p>
-                              <p className="text-[10px] text-[var(--text-dimmer)] mt-0.5">
-                                of {formatMMK(rec.originalShare)} share
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <div className={`text-sm sm:text-base font-black ${accentClass}`}>
-                                {formatNumber(rec.remainingAmount)}{' '}
-                                <span className="text-[10px] font-bold opacity-80">MMK</span>
-                              </div>
-                              <p className="text-[10px] font-semibold text-[var(--text-dimmer)]">
-                                Unsettled
-                              </p>
-                            </>
+                        <div className="flex items-start gap-2 shrink-0">
+                          <div className="text-right">
+                            {rec.isPartial ? (
+                              <>
+                                <div className={`text-sm sm:text-base font-black ${accentClass}`}>
+                                  {formatNumber(rec.remainingAmount)}{' '}
+                                  <span className="text-[10px] font-bold opacity-80">MMK</span>
+                                </div>
+                                <p className="text-[11px] font-bold text-[var(--accent)]">
+                                  left to pay
+                                </p>
+                                <p className="text-[10px] text-[var(--text-dimmer)] mt-0.5">
+                                  of {formatMMK(rec.originalShare)} share
+                                </p>
+                              </>
+                            ) : (
+                              <>
+                                <div className={`text-sm sm:text-base font-black ${accentClass}`}>
+                                  {formatNumber(rec.remainingAmount)}{' '}
+                                  <span className="text-[10px] font-bold opacity-80">MMK</span>
+                                </div>
+                                <p className="text-[10px] font-semibold text-[var(--text-dimmer)]">
+                                  Unsettled
+                                </p>
+                              </>
+                            )}
+                          </div>
+
+                          {(onEditExpense || onDeleteExpense) && (
+                            <div className="flex items-center gap-0.5 pt-0.5">
+                              {onEditExpense && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEditExpense(rec._id);
+                                  }}
+                                  disabled={deletingId === rec._id}
+                                  className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                                  title="Edit expense"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {onDeleteExpense && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onDeleteExpense(rec._id, rec.title);
+                                  }}
+                                  disabled={deletingId === rec._id}
+                                  className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                                  title="Delete expense"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
+
+                      {hasMultipleItems && isItemsExpanded && (
+                        <div
+                          className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border)] space-y-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {itemEntries.map((subItem, idx) => (
+                            <div
+                              key={subItem._id || `${subItem.name}-${idx}`}
+                              className="flex items-center justify-between gap-3 text-xs"
+                            >
+                              <span className="text-[var(--text-primary)] font-medium truncate">
+                                {subItem.name}
+                              </span>
+                              <span className="text-[var(--text-bright)] font-bold shrink-0">
+                                {formatMMK(subItem.amount)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       {rec.isPartial && (
                         <div className="space-y-1 pt-0.5">
@@ -355,7 +458,10 @@ export default function PairwiseBreakdownModal({
                   {pairSettlements.map((s) => (
                     <div
                       key={s._id}
-                      className="p-2.5 rounded-lg bg-[var(--bg-deep)]/60 border border-[var(--border)]/70 flex items-center justify-between gap-2 text-xs"
+                      onClick={() => onSelectSettlement && onSelectSettlement(s._id)}
+                      className={`p-2.5 rounded-lg bg-[var(--bg-deep)]/60 border border-[var(--border)]/70 flex items-center justify-between gap-2 text-xs ${
+                        onSelectSettlement ? 'cursor-pointer hover:border-[var(--positive)]/50' : ''
+                      }`}
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-[var(--positive)] flex items-center gap-1.5 flex-wrap">
@@ -365,15 +471,53 @@ export default function PairwiseBreakdownModal({
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--positive)]/10 border border-[var(--positive)]/30">
                             Cash Settlement
                           </span>
+                          {s.isEdited && (
+                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                              Edited
+                            </span>
+                          )}
                         </p>
                         <p className="text-[11px] text-[var(--text-dimmer)] mt-0.5 truncate">
                           {formatShortDate(s.date)}
                           {s.notes ? ` • ${s.notes}` : ''}
+                          {s.createdBy?.name
+                            ? ` • Added by ${s.createdBy._id === currentUserId ? 'You' : s.createdBy.name}`
+                            : ''}
                         </p>
                       </div>
-                      <span className="font-black text-[var(--positive)] shrink-0">
-                        -{formatMMK(s.amount)}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-black text-[var(--positive)]">
+                          -{formatMMK(s.amount)}
+                        </span>
+                        {onEditSettlement && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditSettlement(s._id);
+                            }}
+                            disabled={deletingId === s._id}
+                            className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                            title="Edit settlement"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        {onDeleteSettlement && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteSettlement(s._id, `${s.payer?.name} paid ${s.receiver?.name}`);
+                            }}
+                            disabled={deletingId === s._id}
+                            className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                            title="Delete settlement"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
 
@@ -391,14 +535,49 @@ export default function PairwiseBreakdownModal({
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--accent-blue)]/10 text-[var(--accent-blue)] border border-[var(--accent-blue)]/30 ml-1">
                             Offset by {ce.paidBy?.name}
                           </span>
+                          {ce.isEdited && (
+                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30 ml-1">
+                              Edited
+                            </span>
+                          )}
                         </p>
                         <p className="text-[11px] text-[var(--text-dimmer)] mt-0.5">
                           {formatShortDate(ce.date)} • Bill {formatMMK(ce.totalExpenseAmount)}
                         </p>
                       </div>
-                      <span className="font-black text-[var(--positive)] shrink-0">
-                        -{formatMMK(ce.offsetShare)}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-black text-[var(--positive)]">
+                          -{formatMMK(ce.offsetShare)}
+                        </span>
+                        {onEditExpense && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditExpense(ce._id);
+                            }}
+                            disabled={deletingId === ce._id}
+                            className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                            title="Edit expense"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        {onDeleteExpense && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteExpense(ce._id, ce.title);
+                            }}
+                            disabled={deletingId === ce._id}
+                            className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                            title="Delete expense"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
 
@@ -416,14 +595,49 @@ export default function PairwiseBreakdownModal({
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--positive)]/10 text-[var(--positive)] border border-[var(--positive)]/30 ml-1">
                             Settled
                           </span>
+                          {sr.isEdited && (
+                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30 ml-1">
+                              Edited
+                            </span>
+                          )}
                         </p>
                         <p className="text-[11px] text-[var(--text-dimmer)] mt-0.5">
                           {formatShortDate(sr.date)} • Paid by {sr.paidBy?.name}
                         </p>
                       </div>
-                      <span className="font-bold text-[var(--text-muted)] line-through shrink-0">
-                        {formatMMK(sr.originalShare)}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-bold text-[var(--text-muted)] line-through">
+                          {formatMMK(sr.originalShare)}
+                        </span>
+                        {onEditExpense && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditExpense(sr._id);
+                            }}
+                            disabled={deletingId === sr._id}
+                            className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                            title="Edit expense"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        {onDeleteExpense && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteExpense(sr._id, sr.title);
+                            }}
+                            disabled={deletingId === sr._id}
+                            className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                            title="Delete expense"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

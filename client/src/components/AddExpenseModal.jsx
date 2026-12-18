@@ -1,13 +1,16 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
-import { X, Receipt, AlertCircle, Loader2 } from 'lucide-react';
+import { X, Receipt, AlertCircle, Loader2, Pencil, UserCheck, Plus, Trash2 } from 'lucide-react';
 import { formatMMK } from '../utils/format';
-import { getTodayDateString } from '../utils/date';
+import { getTodayDateString, toDateInputString } from '../utils/date';
 import CustomDatePicker from './CustomDatePicker';
 import SplitBar from './SplitBar';
 import { assignParticipantColors } from '../utils/splitColors';
+import { useTheme } from '../context/ThemeContext';
 import { round2, buildEqualShares, applyCustomAmountEdit } from '../utils/splitMath';
+
+const getId = (val) => (val && typeof val === 'object' ? val._id : val) || '';
 
 export default function AddExpenseModal({
   isOpen,
@@ -15,31 +18,163 @@ export default function AddExpenseModal({
   users = [],
   currentUser,
   onExpenseAdded,
+  expenseToEdit = null,
+  onExpenseUpdated,
 }) {
+  const { theme } = useTheme();
+  const isEditMode = Boolean(expenseToEdit);
+
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
+  const [isMultiItem, setIsMultiItem] = useState(false);
+  const [items, setItems] = useState([]);
   const [date, setDate] = useState(getTodayDateString());
   const [paidBy, setPaidBy] = useState('');
   const [splitBetween, setSplitBetween] = useState([]);
   const [splitMode, setSplitMode] = useState('equal'); // 'equal' | 'custom'
   const [customAmounts, setCustomAmounts] = useState({});
   const [pinnedUserIds, setPinnedUserIds] = useState([]);
+  const [isEditingTotal, setIsEditingTotal] = useState(false);
+  const [isBarExpanded, setIsBarExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const customRatiosRef = useRef(null);
+
+  const buildRatiosSnapshot = (participantIds, amountsMap, total) => {
+    if (!total || total <= 0 || participantIds.length === 0) return null;
+    const sum = participantIds.reduce(
+      (acc, id) => acc + Math.max(0, parseFloat(amountsMap[id]) || 0),
+      0
+    );
+    if (sum <= 0) return null;
+    const ratios = {};
+    participantIds.forEach((id) => {
+      ratios[id] = Math.max(0, parseFloat(amountsMap[id]) || 0) / total;
+    });
+    return ratios;
+  };
+
+  const scaleAmountsFromRatios = (participantIds, ratios, nextTotal) => {
+    if (nextTotal <= 0) {
+      const zeros = {};
+      participantIds.forEach((id) => {
+        zeros[id] = '0';
+      });
+      return zeros;
+    }
+
+    const ratioSum = participantIds.reduce((acc, id) => acc + (ratios?.[id] || 0), 0);
+    if (!ratios || ratioSum <= 0) {
+      return buildEqualShares(participantIds, nextTotal);
+    }
+
+    const isFullyAllocated = Math.abs(ratioSum - 1) <= 0.002;
+    const scaled = {};
+    let assigned = 0;
+
+    participantIds.forEach((id, idx) => {
+      if (isFullyAllocated && idx === participantIds.length - 1) {
+        scaled[id] = String(Math.max(0, round2(nextTotal - assigned)));
+      } else {
+        const share = round2((ratios[id] || 0) * nextTotal);
+        scaled[id] = String(share);
+        assigned += share;
+      }
+    });
+    return scaled;
+  };
+
+  const originalValues = useMemo(() => {
+    if (!expenseToEdit) return null;
+    const isCustom =
+      expenseToEdit.splitType === 'custom' &&
+      Array.isArray(expenseToEdit.customSplits) &&
+      expenseToEdit.customSplits.length > 0;
+    const participantIds = isCustom
+      ? expenseToEdit.customSplits.map((s) => getId(s.user)).filter(Boolean)
+      : (expenseToEdit.splitBetween || []).map(getId).filter(Boolean);
+    const customMap = {};
+    if (isCustom) {
+      expenseToEdit.customSplits.forEach((s) => {
+        const uid = getId(s.user);
+        if (uid) customMap[uid] = String(s.amount ?? 0);
+      });
+    }
+    const rawItems = Array.isArray(expenseToEdit.items)
+      ? expenseToEdit.items.map((item) => ({
+          name: item.name || '',
+          amount: item.amount != null ? String(item.amount) : '',
+        }))
+      : [];
+    return {
+      title: expenseToEdit.title || '',
+      amount: expenseToEdit.amount != null ? String(expenseToEdit.amount) : '',
+      items: rawItems,
+      date: toDateInputString(expenseToEdit.date),
+      paidBy: getId(expenseToEdit.paidBy),
+      splitBetween: participantIds,
+      splitType: isCustom ? 'custom' : 'equal',
+      customAmounts: customMap,
+    };
+  }, [expenseToEdit]);
 
   useEffect(() => {
-    if (isOpen) {
-      setTitle('');
-      setAmount('');
-      setDate(getTodayDateString());
-      setPaidBy(currentUser?._id || users[0]?._id || '');
-      setSplitBetween(users.map((u) => u._id));
-      setSplitMode('equal');
-      setCustomAmounts({});
-      setPinnedUserIds([]);
-      setError('');
+    if (!isOpen) {
+      setIsEditingTotal(false);
+      setIsBarExpanded(false);
+      return;
     }
-  }, [isOpen, currentUser, users]);
+
+    setError('');
+    setIsEditingTotal(false);
+    setIsBarExpanded(false);
+    if (expenseToEdit && originalValues) {
+      const validUserIds = new Set(users.map((u) => u._id));
+      const nextSplit = originalValues.splitBetween.filter(
+        (id) => validUserIds.size === 0 || validUserIds.has(id)
+      );
+      const resolvedSplit = nextSplit.length > 0 ? nextSplit : users.map((u) => u._id);
+      setTitle(originalValues.title);
+      setAmount(originalValues.amount);
+      if (originalValues.items.length >= 2) {
+        setIsMultiItem(true);
+        setItems(originalValues.items.map((item) => ({ ...item })));
+      } else {
+        setIsMultiItem(false);
+        setItems([]);
+      }
+      setDate(originalValues.date);
+      setPaidBy(originalValues.paidBy || currentUser?._id || users[0]?._id || '');
+      setSplitBetween(resolvedSplit);
+      setSplitMode(originalValues.splitType);
+      if (originalValues.splitType === 'custom') {
+        setCustomAmounts(originalValues.customAmounts);
+        setPinnedUserIds(resolvedSplit);
+        customRatiosRef.current = buildRatiosSnapshot(
+          resolvedSplit,
+          originalValues.customAmounts,
+          parseFloat(originalValues.amount) || 0
+        );
+      } else {
+        setCustomAmounts({});
+        setPinnedUserIds([]);
+        customRatiosRef.current = null;
+      }
+      return;
+    }
+
+    setTitle('');
+    setAmount('');
+    setIsMultiItem(false);
+    setItems([]);
+    setDate(getTodayDateString());
+    setPaidBy(currentUser?._id || users[0]?._id || '');
+    setSplitBetween(users.map((u) => u._id));
+    setSplitMode('equal');
+    setCustomAmounts({});
+    setPinnedUserIds([]);
+    customRatiosRef.current = null;
+  }, [isOpen, expenseToEdit, originalValues, currentUser, users]);
 
   // Keep selected participants in consistent display order matching `users`
   const orderedSelectedUsers = useMemo(
@@ -47,21 +182,29 @@ export default function AddExpenseModal({
     [users, splitBetween]
   );
 
-  // Assign distinct colors across all household users so list dots and tube liquids match
+  // Assign distinct Palette A colors matching the active theme
   const userColorMap = useMemo(() => {
-    const colors = assignParticipantColors(users);
+    const colors = assignParticipantColors(users, theme);
     const map = {};
     users.forEach((u, idx) => {
       map[u._id] = colors[idx];
     });
     return map;
-  }, [users]);
+  }, [users, theme]);
 
   const parsedAmount = parseFloat(amount) || 0;
   const numParticipants = orderedSelectedUsers.length;
   const perPersonShare = numParticipants > 0 ? parsedAmount / numParticipants : 0;
 
   if (!isOpen) return null;
+
+  const computeItemsSum = (list) =>
+    round2(
+      list.reduce((sum, item) => {
+        const val = parseFloat(item.amount);
+        return sum + (Number.isFinite(val) && val > 0 ? val : 0);
+      }, 0)
+    );
 
   const handleAmountChange = (nextVal) => {
     setAmount(nextVal);
@@ -70,29 +213,59 @@ export default function AddExpenseModal({
     if (splitMode !== 'custom') return;
 
     const selectedIds = orderedSelectedUsers.map((u) => u._id);
-    if (pinnedUserIds.length === 0) {
+    if (pinnedUserIds.length === 0 || !customRatiosRef.current) {
       setCustomAmounts(buildEqualShares(selectedIds, nextParsed));
       return;
     }
 
-    const currentSum = round2(
-      selectedIds.reduce((sum, id) => sum + (parseFloat(customAmounts[id]) || 0), 0)
+    // Two-way proportional scaling using the saved ratio snapshot so shrinking,
+    // backspacing, clearing, or raising Total Amount always preserves exact proportions.
+    setCustomAmounts(scaleAmountsFromRatios(selectedIds, customRatiosRef.current, nextParsed));
+  };
+
+  const handleEnterMultiItem = () => {
+    const seedItems = [
+      { name: title, amount },
+      { name: '', amount: '' },
+    ];
+    setItems(seedItems);
+    setIsMultiItem(true);
+    setError('');
+    const sum = computeItemsSum(seedItems);
+    handleAmountChange(sum > 0 ? String(sum) : '');
+  };
+
+  const handleAddItemRow = () => {
+    setItems((prev) => [...prev, { name: '', amount: '' }]);
+    setError('');
+  };
+
+  const handleItemChange = (index, field, value) => {
+    const nextItems = items.map((item, idx) =>
+      idx === index ? { ...item, [field]: value } : item
     );
-    if (nextParsed > 0 && currentSum > nextParsed + 0.01) {
-      // Never let custom total exceed the real total amount
-      const scaled = {};
-      let assigned = 0;
-      selectedIds.forEach((id, idx) => {
-        if (idx === selectedIds.length - 1) {
-          scaled[id] = String(Math.max(0, round2(nextParsed - assigned)));
-        } else {
-          const share = round2(((parseFloat(customAmounts[id]) || 0) / currentSum) * nextParsed);
-          scaled[id] = String(share);
-          assigned += share;
-        }
-      });
-      setCustomAmounts(scaled);
+    setItems(nextItems);
+    setError('');
+    if (field === 'amount') {
+      const sum = computeItemsSum(nextItems);
+      handleAmountChange(sum > 0 ? String(sum) : '');
     }
+  };
+
+  const handleRemoveItemRow = (index) => {
+    const nextItems = items.filter((_, idx) => idx !== index);
+    setError('');
+    if (nextItems.length <= 1) {
+      const remaining = nextItems[0] || { name: '', amount: '' };
+      setIsMultiItem(false);
+      setItems([]);
+      setTitle(remaining.name || '');
+      handleAmountChange(remaining.amount || '');
+      return;
+    }
+    setItems(nextItems);
+    const sum = computeItemsSum(nextItems);
+    handleAmountChange(sum > 0 ? String(sum) : '');
   };
 
   const handleSplitModeChange = (nextMode) => {
@@ -102,6 +275,7 @@ export default function AddExpenseModal({
       const selectedIds = orderedSelectedUsers.map((u) => u._id);
       setCustomAmounts(buildEqualShares(selectedIds, parsedAmount));
       setPinnedUserIds([]);
+      customRatiosRef.current = null;
     }
   };
 
@@ -122,6 +296,9 @@ export default function AddExpenseModal({
         setPinnedUserIds(nextPinned);
         if (nextPinned.length === 0) {
           setCustomAmounts(buildEqualShares(nextIds, parsedAmount));
+          customRatiosRef.current = null;
+        } else {
+          customRatiosRef.current = buildRatiosSnapshot(nextIds, customAmounts, parsedAmount);
         }
       }
     } else {
@@ -134,16 +311,19 @@ export default function AddExpenseModal({
       if (splitMode === 'custom') {
         if (pinnedUserIds.length === 0) {
           setCustomAmounts(buildEqualShares(nextIds, parsedAmount));
+          customRatiosRef.current = null;
         } else {
           const currentAssigned = orderedSelectedUsers.reduce(
             (sum, u) => sum + (parseFloat(customAmounts[u._id]) || 0),
             0
           );
           const remaining = Math.max(0, round2(parsedAmount - currentAssigned));
-          setCustomAmounts((prev) => ({
-            ...prev,
+          const nextAmounts = {
+            ...customAmounts,
             [userId]: String(remaining),
-          }));
+          };
+          setCustomAmounts(nextAmounts);
+          customRatiosRef.current = buildRatiosSnapshot(nextIds, nextAmounts, parsedAmount);
         }
       }
     }
@@ -156,14 +336,14 @@ export default function AddExpenseModal({
     if (splitMode === 'custom') {
       if (pinnedUserIds.length === 0) {
         setCustomAmounts(buildEqualShares(allIds, parsedAmount));
+        customRatiosRef.current = null;
       } else {
-        setCustomAmounts((prev) => {
-          const next = { ...prev };
-          allIds.forEach((id) => {
-            if (next[id] === undefined) next[id] = '0';
-          });
-          return next;
+        const next = { ...customAmounts };
+        allIds.forEach((id) => {
+          if (next[id] === undefined) next[id] = '0';
         });
+        setCustomAmounts(next);
+        customRatiosRef.current = buildRatiosSnapshot(allIds, next, parsedAmount);
       }
     }
   };
@@ -182,6 +362,7 @@ export default function AddExpenseModal({
     });
     setCustomAmounts(nextAmounts);
     setPinnedUserIds(nextPinned);
+    customRatiosRef.current = buildRatiosSnapshot(selectedIds, nextAmounts, parsedAmount);
   };
 
   const handleSetSingleAmountFromBar = (userId, numericVal) => {
@@ -198,26 +379,28 @@ export default function AddExpenseModal({
     });
     setCustomAmounts(nextAmounts);
     setPinnedUserIds(nextPinned);
+    customRatiosRef.current = buildRatiosSnapshot(selectedIds, nextAmounts, parsedAmount);
   };
 
   const handleCustomDragChange = (nextAmountsByUserId, touchedIds = []) => {
     setError('');
-    setCustomAmounts((prev) => {
-      const next = { ...prev };
-      Object.entries(nextAmountsByUserId).forEach(([id, val]) => {
-        next[id] = String(round2(Math.max(0, Number(val) || 0)));
-      });
-      return next;
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    const next = { ...customAmounts };
+    Object.entries(nextAmountsByUserId).forEach(([id, val]) => {
+      next[id] = String(round2(Math.max(0, Number(val) || 0)));
     });
+    setCustomAmounts(next);
     if (touchedIds.length > 0) {
       setPinnedUserIds((prev) => Array.from(new Set([...prev, ...touchedIds])));
     }
+    customRatiosRef.current = buildRatiosSnapshot(selectedIds, next, parsedAmount);
   };
 
   const handleEqualizeCustom = () => {
     const selectedIds = orderedSelectedUsers.map((u) => u._id);
     setCustomAmounts(buildEqualShares(selectedIds, parsedAmount));
     setPinnedUserIds([]);
+    customRatiosRef.current = null;
     setError('');
   };
 
@@ -232,14 +415,50 @@ export default function AddExpenseModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setError('Please enter a title for the expense');
-      return;
+    let resolvedTitle = title.trim();
+    let resolvedAmount = parsedAmount;
+    let itemsPayload = [];
+
+    if (isMultiItem) {
+      const cleaned = [];
+      for (let i = 0; i < items.length; i++) {
+        const name = (items[i]?.name || '').trim();
+        const itemAmount = parseFloat(items[i]?.amount);
+        if (!name) {
+          setError(`Please enter a description for item #${i + 1}`);
+          return;
+        }
+        if (!Number.isFinite(itemAmount) || itemAmount <= 0) {
+          setError(`Please enter a valid amount greater than 0 for "${name}"`);
+          return;
+        }
+        cleaned.push({ name, amount: round2(itemAmount) });
+      }
+      if (cleaned.length === 0) {
+        setError('Please add at least one item');
+        return;
+      }
+      if (cleaned.length === 1) {
+        resolvedTitle = cleaned[0].name;
+        resolvedAmount = cleaned[0].amount;
+        itemsPayload = [];
+      } else {
+        const joined = cleaned.map((item) => item.name).join(', ');
+        resolvedTitle = joined.length <= 200 ? joined : `${joined.slice(0, 197).trimEnd()}...`;
+        resolvedAmount = round2(cleaned.reduce((sum, item) => sum + item.amount, 0));
+        itemsPayload = cleaned;
+      }
+    } else {
+      if (!resolvedTitle) {
+        setError('Please enter a title for the expense');
+        return;
+      }
+      if (!resolvedAmount || resolvedAmount <= 0) {
+        setError('Please enter a valid amount greater than 0');
+        return;
+      }
     }
-    if (!parsedAmount || parsedAmount <= 0) {
-      setError('Please enter a valid amount greater than 0');
-      return;
-    }
+
     if (orderedSelectedUsers.length === 0) {
       setError('Please select at least one person to split this with');
       return;
@@ -256,15 +475,17 @@ export default function AddExpenseModal({
       const customSum = round2(
         customSplitsPayload.reduce((sum, item) => sum + item.amount, 0)
       );
-      if (customSum > parsedAmount + 0.05) {
+      if (customSum > resolvedAmount + 0.05) {
         setError(
-          `Custom split total (${formatMMK(customSum)}) cannot exceed Total Amount (${formatMMK(parsedAmount)})`
+          `Custom split total (${formatMMK(customSum)}) cannot exceed Total Amount (${formatMMK(resolvedAmount)})`
         );
         return;
       }
-      if (Math.abs(customSum - parsedAmount) > 0.05) {
+      if (Math.abs(customSum - resolvedAmount) > 0.05) {
         setError(
-          `Custom split total (${formatMMK(customSum)}) must equal Total Amount (${formatMMK(parsedAmount)}) — use "Fill Remaining" or "Set Total"`
+          isMultiItem
+            ? `Custom split total (${formatMMK(customSum)}) must equal Total Amount (${formatMMK(resolvedAmount)}) — use "Fill Remaining"`
+            : `Custom split total (${formatMMK(customSum)}) must equal Total Amount (${formatMMK(resolvedAmount)}) — use "Fill Remaining" or "Set Total"`
         );
         return;
       }
@@ -273,23 +494,34 @@ export default function AddExpenseModal({
     setLoading(true);
     setError('');
 
-    try {
-      const res = await api.post('/expenses', {
-        title: title.trim(),
-        amount: parsedAmount,
-        paidBy,
-        splitBetween: selectedIds,
-        splitType: splitMode,
-        customSplits: splitMode === 'custom' ? customSplitsPayload : undefined,
-        date: date ? new Date(date) : new Date(),
-      });
+    const payload = {
+      title: resolvedTitle,
+      items: itemsPayload,
+      amount: resolvedAmount,
+      paidBy,
+      splitBetween: selectedIds,
+      splitType: splitMode,
+      customSplits: splitMode === 'custom' ? customSplitsPayload : [],
+      date: date || getTodayDateString(),
+    };
 
-      if (res.data.success) {
-        if (onExpenseAdded) onExpenseAdded();
-        onClose();
+    try {
+      if (isEditMode) {
+        const res = await api.put(`/expenses/${expenseToEdit._id}`, payload);
+        if (res.data.success) {
+          if (onExpenseUpdated) onExpenseUpdated(res.data.expense);
+          else if (onExpenseAdded) onExpenseAdded(res.data.expense);
+          onClose();
+        }
+      } else {
+        const res = await api.post('/expenses', payload);
+        if (res.data.success) {
+          if (onExpenseAdded) onExpenseAdded(res.data.expense);
+          onClose();
+        }
       }
     } catch (err) {
-      console.error('Failed to create expense:', err);
+      console.error(isEditMode ? 'Failed to update expense:' : 'Failed to create expense:', err);
       setError(err.response?.data?.message || 'Failed to save expense');
     } finally {
       setLoading(false);
@@ -303,9 +535,18 @@ export default function AddExpenseModal({
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-deep)]/80 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/30">
-              <Receipt className="w-4 h-4" />
+              {isEditMode ? <Pencil className="w-4 h-4" /> : <Receipt className="w-4 h-4" />}
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-[var(--text-bright)]">Add New Expense</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-bright)]">
+                {isEditMode ? 'Edit Expense' : 'Add New Expense'}
+              </h2>
+              {isEditMode && expenseToEdit?.editHistory?.length > 0 && (
+                <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                  Edited
+                </span>
+              )}
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -318,6 +559,27 @@ export default function AddExpenseModal({
 
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto flex-1">
+          {isEditMode ? (
+            <div className="px-3 py-2 bg-[var(--bg-deep)] border border-[var(--border)] rounded-lg text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2 flex-wrap">
+              <span>Current values are prefilled — change only what you need to fix.</span>
+              {expenseToEdit?.createdBy?.name && (
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
+                  <UserCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  Added by {expenseToEdit.createdBy._id === currentUser?._id ? 'You' : expenseToEdit.createdBy.name}
+                </span>
+              )}
+            </div>
+          ) : (
+            currentUser?.name && (
+              <div className="px-3 py-2 bg-[var(--bg-deep)] border border-[var(--border)] rounded-lg text-[11px] text-[var(--text-muted)] flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  Recorded by <strong className="text-[var(--text-primary)]">{currentUser.name} (You)</strong>
+                </span>
+              </div>
+            )
+          )}
+
           {error && (
             <div className="p-3 bg-[var(--negative)]/10 border border-[var(--negative)]/30 rounded-lg text-[var(--negative)] text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -325,50 +587,149 @@ export default function AddExpenseModal({
             </div>
           )}
 
-          {/* Title */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
-              Expense Description
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Costco groceries, WiFi bill"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition"
-              required
-            />
-          </div>
-
-          {/* Amount & Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
-                Total Amount
-              </label>
-              <div className="relative">
+          {/* Single Description/Amount OR Multiple Items List */}
+          {!isMultiItem ? (
+            <>
+              {/* Title */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5 gap-2">
+                  <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                    Expense Description
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleEnterMultiItem}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] hover:underline transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add item</span>
+                  </button>
+                </div>
                 <input
-                  type="number"
-                  step="any"
-                  min="1"
-                  placeholder="0"
-                  value={amount}
-                  onChange={(e) => handleAmountChange(e.target.value)}
-                  className="w-full pl-3.5 pr-12 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold transition"
+                  type="text"
+                  placeholder={isEditMode && originalValues?.title ? originalValues.title : 'e.g. Eggs, WiFi bill'}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition"
                   required
                 />
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
-                  MMK
-                </span>
               </div>
-            </div>
 
-            <CustomDatePicker
-              label="Date"
-              value={date}
-              onChange={setDate}
-            />
-          </div>
+              {/* Amount & Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
+                    Total Amount
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      min="1"
+                      placeholder={isEditMode && originalValues?.amount ? originalValues.amount : '0'}
+                      value={amount}
+                      onChange={(e) => handleAmountChange(e.target.value)}
+                      onFocus={() => setIsEditingTotal(true)}
+                      onBlur={() => setIsEditingTotal(false)}
+                      className="w-full pl-3.5 pr-12 py-2.5 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold transition"
+                      required
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] font-black text-xs pointer-events-none">
+                      MMK
+                    </span>
+                  </div>
+                </div>
+
+                <CustomDatePicker
+                  label="Date"
+                  value={date}
+                  onChange={setDate}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Items Box */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5 gap-2">
+                  <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                    Items ({items.length})
+                  </label>
+                  <span className="text-[11px] text-[var(--text-dimmer)]">
+                    Title will be saved from these names
+                  </span>
+                </div>
+
+                <div className="p-2.5 sm:p-3 bg-[var(--bg-deep)] border border-[var(--border)] rounded-lg space-y-2">
+                  {items.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder={idx === 0 ? 'e.g. Eggs' : idx === 1 ? 'e.g. Snack' : `Item ${idx + 1}`}
+                        value={item.name}
+                        onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
+                        className="flex-1 min-w-0 px-3 py-2 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-primary)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition"
+                        required
+                      />
+                      <div className="relative w-28 sm:w-32 shrink-0">
+                        <input
+                          type="number"
+                          step="any"
+                          min="1"
+                          placeholder="0"
+                          value={item.amount}
+                          onChange={(e) => handleItemChange(idx, 'amount', e.target.value)}
+                          onFocus={() => setIsEditingTotal(true)}
+                          onBlur={() => setIsEditingTotal(false)}
+                          className="w-full pl-2.5 pr-10 py-2 text-sm bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold text-right transition"
+                          required
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-black text-[var(--text-muted)] pointer-events-none">
+                          MMK
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItemRow(idx)}
+                        className="p-2 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-lg transition shrink-0"
+                        title={items.length <= 2 ? 'Remove item and switch to single' : 'Remove item'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={handleAddItemRow}
+                    className="w-full py-2 mt-1 text-xs font-bold text-[var(--accent)] hover:bg-[var(--accent)]/10 border border-dashed border-[var(--accent)]/40 rounded-lg transition flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add another item</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Separate Total Sum Box & Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">
+                    Total Amount (Sum)
+                  </label>
+                  <div className="w-full px-3.5 py-2.5 text-sm bg-[var(--bg-deep)] border border-[var(--accent)]/40 text-[var(--accent)] rounded-lg flex items-center justify-between font-black">
+                    <span>{parsedAmount > 0 ? parsedAmount.toLocaleString('en-US') : '0'}</span>
+                    <span className="text-xs text-[var(--text-muted)] font-black">MMK</span>
+                  </div>
+                </div>
+
+                <CustomDatePicker
+                  label="Date"
+                  value={date}
+                  onChange={setDate}
+                />
+              </div>
+            </>
+          )}
 
           {/* Paid By */}
           <div>
@@ -422,7 +783,11 @@ export default function AddExpenseModal({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 bg-[var(--bg-deep)] p-3 rounded-lg border border-[var(--border)]">
+            <div
+              className={`grid grid-cols-1 gap-2 bg-[var(--bg-deep)] p-3 border border-[var(--border)] ${
+                isBarExpanded ? 'rounded-lg' : 'rounded-t-lg border-b-0'
+              }`}
+            >
               {users.map((u) => {
                 const isChecked = splitBetween.includes(u._id);
                 const participantColor = userColorMap[u._id] || u.avatarColor || 'var(--accent)';
@@ -470,7 +835,11 @@ export default function AddExpenseModal({
                           step="any"
                           min="0"
                           max={parsedAmount > 0 ? parsedAmount : undefined}
-                          placeholder="0"
+                          placeholder={
+                            isEditMode && originalValues?.customAmounts?.[u._id] !== undefined
+                              ? originalValues.customAmounts[u._id]
+                              : '0'
+                          }
                           value={customAmounts[u._id] ?? ''}
                           onChange={(e) => handleCustomInputChange(u._id, e.target.value)}
                           className="w-full pl-2.5 pr-10 py-1.5 text-xs bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold text-right transition"
@@ -484,18 +853,44 @@ export default function AddExpenseModal({
                 );
               })}
             </div>
+
+            {/* Collapsed Split Bar attached flush to bottom of user list */}
+            {!isBarExpanded && (
+              <SplitBar
+                participants={splitBarParticipants}
+                totalAmount={parsedAmount}
+                mode={splitMode}
+                isBlurred={isEditingTotal}
+                isExpanded={false}
+                onToggleExpand={() => setIsBarExpanded(true)}
+              />
+            )}
           </div>
 
-          {/* Interactive Glass Tube Split Bar */}
-          <SplitBar
-            participants={splitBarParticipants}
-            totalAmount={parsedAmount}
-            mode={splitMode}
-            onDragChange={handleCustomDragChange}
-            onSetSingleAmount={handleSetSingleAmountFromBar}
-            onSetTotalAmount={(nextTotal) => setAmount(String(round2(nextTotal)))}
-            onEqualize={handleEqualizeCustom}
-          />
+          {/* Expanded Interactive Glass Tube Split Bar */}
+          {isBarExpanded && (
+            <SplitBar
+              participants={splitBarParticipants}
+              totalAmount={parsedAmount}
+              mode={splitMode}
+              isBlurred={isEditingTotal}
+              isExpanded={true}
+              onToggleExpand={() => setIsBarExpanded(false)}
+              onDragChange={handleCustomDragChange}
+              onSetSingleAmount={handleSetSingleAmountFromBar}
+              onSetTotalAmount={
+                isMultiItem
+                  ? undefined
+                  : (nextTotal) => {
+                      const rounded = round2(nextTotal);
+                      setAmount(String(rounded));
+                      const selectedIds = orderedSelectedUsers.map((u) => u._id);
+                      customRatiosRef.current = buildRatiosSnapshot(selectedIds, customAmounts, rounded);
+                    }
+              }
+              onEqualize={handleEqualizeCustom}
+            />
+          )}
 
           {/* Submit Buttons */}
           <div className="pt-1 flex items-center justify-end gap-3">
@@ -517,6 +912,8 @@ export default function AddExpenseModal({
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Saving...
                 </>
+              ) : isEditMode ? (
+                'Save Changes'
               ) : (
                 'Save Expense'
               )}

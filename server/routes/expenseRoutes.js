@@ -2,6 +2,7 @@ import express from 'express';
 import {
   createExpense,
   getExpenses,
+  updateExpense,
   deleteExpense,
   clearHistory,
 } from '../controllers/expenseController.js';
@@ -18,6 +19,7 @@ router.route('/')
   .post(createExpense);
 
 router.route('/:id')
+  .put(updateExpense)
   .delete(deleteExpense);
 
 export default router;

@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import api from '../services/api';
 import {
   Trash2,
+  Pencil,
   Calendar,
   List,
   Users,
@@ -15,6 +16,7 @@ import {
   Tv,
   Tag,
   ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { formatNumber } from '../utils/format';
 import {
@@ -42,12 +44,22 @@ export default function ExpenseList({
   settlements = [],
   currentUser,
   onExpenseDeleted,
+  onSettlementDeleted,
   onHistoryCleared,
+  onEditActivity,
+  onDeleteActivity,
+  deletingId: externalDeletingId = null,
 }) {
   const [activeTab, setActiveTab] = useState('all');
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'calendar'
-  const [deletingId, setDeletingId] = useState(null);
+  const [expandedItemIds, setExpandedItemIds] = useState({});
+  const [internalDeletingId, setInternalDeletingId] = useState(null);
+  const deletingId = externalDeletingId || internalDeletingId;
+
+  const toggleExpandItems = (id) => {
+    setExpandedItemIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   // Modal states
   const [selectedActivity, setSelectedActivity] = useState(null);
@@ -128,11 +140,17 @@ export default function ExpenseList({
   }, [filteredItems]);
 
   const handleDeleteExpense = async (id, title) => {
+    if (onDeleteActivity) {
+      const target = expenses.find((e) => e._id === id);
+      onDeleteActivity(target ? { ...target, activityType: 'expense' } : { _id: id, title, activityType: 'expense' });
+      return;
+    }
+
     if (!window.confirm(`Are you sure you want to delete "${title}"?`)) {
       return;
     }
 
-    setDeletingId(id);
+    setInternalDeletingId(id);
     try {
       const res = await api.delete(`/expenses/${id}`);
       if (res.data.success) {
@@ -147,7 +165,41 @@ export default function ExpenseList({
       console.error('Failed to delete expense:', err);
       alert(err.response?.data?.message || 'Failed to delete expense');
     } finally {
-      setDeletingId(null);
+      setInternalDeletingId(null);
+    }
+  };
+
+  const handleDeleteSettlement = async (id, label) => {
+    if (onDeleteActivity) {
+      const target = settlements.find((s) => s._id === id);
+      onDeleteActivity(
+        target
+          ? { ...target, activityType: 'settlement' }
+          : { _id: id, notes: label, activityType: 'settlement' }
+      );
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to delete settlement "${label}"?`)) {
+      return;
+    }
+
+    setInternalDeletingId(id);
+    try {
+      const res = await api.delete(`/settlements/${id}`);
+      if (res.data.success) {
+        if (selectedActivity && selectedActivity._id === id) {
+          setSelectedActivity(null);
+        }
+        if (onSettlementDeleted) {
+          onSettlementDeleted(id);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to delete settlement:', err);
+      alert(err.response?.data?.message || 'Failed to delete settlement');
+    } finally {
+      setInternalDeletingId(null);
     }
   };
 
@@ -301,6 +353,15 @@ export default function ExpenseList({
             settlements={settlements}
             currentUser={currentUser}
             onSelectActivity={setSelectedActivity}
+            onEditActivity={onEditActivity}
+            onDeleteActivity={(item) => {
+              if (item.activityType === 'settlement') {
+                handleDeleteSettlement(item._id, `${item.payer?.name || 'Someone'} paid ${item.receiver?.name || 'Someone'}`);
+              } else {
+                handleDeleteExpense(item._id, item.title);
+              }
+            }}
+            deletingId={deletingId}
           />
         </div>
       ) : (
@@ -358,26 +419,72 @@ export default function ExpenseList({
                           <CheckCircle className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <span className="font-bold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors block">
-                            {item.payer?.name} paid {item.receiver?.name}
-                          </span>
-                          <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors block">
+                              {item.payer?.name} paid {item.receiver?.name}
+                            </span>
+                            {(item.editHistory?.length > 0 || item.isEdited) && (
+                              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30 shrink-0">
+                                Edited
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] mt-0.5 flex-wrap">
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3 text-[var(--text-dimmer)]" />
                               {formatShortDate(item.date)}
                             </span>
+                            {item.createdBy?.name && (
+                              <span className="text-[var(--text-dimmer)]">
+                                Added by {item.createdBy._id === currentUser?._id ? 'You' : item.createdBy.name}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
-                        <div className="flex items-baseline justify-end gap-1">
-                          <span className="font-black text-[var(--positive)] text-sm sm:text-base">
-                            {formatNumber(item.amount)}
-                          </span>
-                          <span className="text-[11px] font-bold text-[var(--positive)]/80">
-                            MMK
-                          </span>
+                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <div className="text-right">
+                          <div className="flex items-baseline justify-end gap-1">
+                            <span className="font-black text-[var(--positive)] text-sm sm:text-base">
+                              {formatNumber(item.amount)}
+                            </span>
+                            <span className="text-[11px] font-bold text-[var(--positive)]/80">
+                              MMK
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-0.5">
+                          {onEditActivity && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditActivity(item);
+                              }}
+                              disabled={deletingId === item._id}
+                              className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition opacity-70 group-hover:opacity-100"
+                              title="Edit settlement"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteSettlement(
+                                item._id,
+                                `${item.payer?.name || 'Someone'} paid ${item.receiver?.name || 'Someone'}`
+                              );
+                            }}
+                            disabled={deletingId === item._id}
+                            className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition opacity-70 group-hover:opacity-100 disabled:opacity-40"
+                            title="Delete settlement"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -388,67 +495,143 @@ export default function ExpenseList({
                 const IconComponent = CATEGORY_ICONS[item.category] || Receipt;
                 const isPayerMe = item.paidBy?._id === currentUser?._id;
                 const splitCount = item.splitBetween?.length || 1;
+                const itemEntries = Array.isArray(item.items) ? item.items : [];
+                const hasMultipleItems = itemEntries.length > 0;
+                const isItemsExpanded = Boolean(expandedItemIds[item._id]);
 
                 return (
                   <div
                     key={`exp-${item._id}`}
                     onClick={() => setSelectedActivity(item)}
-                    className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[var(--bg-elevated)]/60 active:bg-[var(--bg-elevated)] transition flex items-center justify-between gap-3 cursor-pointer group"
+                    className="px-3.5 py-2.5 sm:px-4 sm:py-2.5 hover:bg-[var(--bg-elevated)]/60 active:bg-[var(--bg-elevated)] transition cursor-pointer group"
                   >
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-[var(--accent-blue)] flex items-center justify-center shrink-0 group-hover:bg-[var(--border)] group-hover:scale-105 border border-[var(--border)] transition">
-                        <IconComponent className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="font-bold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors block">
-                          {item.title}
-                        </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] text-[var(--accent-blue)] flex items-center justify-center shrink-0 group-hover:bg-[var(--border)] group-hover:scale-105 border border-[var(--border)] transition">
+                          <IconComponent className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-[var(--text-bright)] text-xs sm:text-sm truncate group-hover:text-[var(--accent)] transition-colors block">
+                              {item.title}
+                            </span>
+                            {hasMultipleItems && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleExpandItems(item._id);
+                                }}
+                                className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)]/20 transition shrink-0"
+                                title={isItemsExpanded ? 'Hide items' : 'Show items'}
+                              >
+                                <span>{itemEntries.length} items</span>
+                                {isItemsExpanded ? (
+                                  <ChevronUp className="w-3 h-3" />
+                                ) : (
+                                  <ChevronDown className="w-3 h-3" />
+                                )}
+                              </button>
+                            )}
+                            {(item.editHistory?.length > 0 || item.isEdited) && (
+                              <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30 shrink-0">
+                                Edited
+                              </span>
+                            )}
+                          </div>
 
-                        <div className="flex items-center gap-2 sm:gap-3 text-[11px] text-[var(--text-muted)] mt-0.5 flex-wrap">
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-[var(--text-dimmer)]" />
-                            {formatShortDate(item.date)}
-                          </span>
-                          <span>
-                            Paid by{' '}
-                            <strong className="text-[var(--text-primary)] font-semibold">
-                              {isPayerMe ? 'You' : item.paidBy?.name}
-                            </strong>
-                          </span>
-                          <span className="flex items-center gap-1 text-[var(--text-muted)]">
-                            <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
-                            {item.splitType === 'custom'
-                              ? `Custom split (${splitCount} people)`
-                              : `Split ${splitCount} ways (${formatNumber(item.amount / splitCount)} MMK ea)`}
-                          </span>
+                          <div className="flex items-center gap-2 sm:gap-3 text-[11px] text-[var(--text-muted)] mt-0.5 flex-wrap">
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3 text-[var(--text-dimmer)]" />
+                              {formatShortDate(item.date)}
+                            </span>
+                            <span>
+                              Paid by{' '}
+                              <strong className="text-[var(--text-primary)] font-semibold">
+                                {isPayerMe ? 'You' : item.paidBy?.name}
+                              </strong>
+                            </span>
+                            <span className="flex items-center gap-1 text-[var(--text-muted)]">
+                              <Users className="w-3 h-3 text-[var(--text-dimmer)]" />
+                              {item.splitType === 'custom'
+                                ? `Custom split (${splitCount} people)`
+                                : `Split ${splitCount} ways (${formatNumber(item.amount / splitCount)} MMK ea)`}
+                            </span>
+                            {item.createdBy?.name && (
+                              <span className="text-[var(--text-dimmer)]">
+                                Added by {item.createdBy._id === currentUser?._id ? 'You' : item.createdBy.name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <div className="text-right">
+                          <div className="flex items-baseline justify-end gap-1">
+                            <span className="font-black text-[var(--text-bright)] text-sm sm:text-base">
+                              {formatNumber(item.amount)}
+                            </span>
+                            <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                              MMK
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-0.5">
+                          {onEditActivity && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditActivity(item);
+                              }}
+                              disabled={deletingId === item._id}
+                              className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition opacity-70 group-hover:opacity-100"
+                              title="Edit expense"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteExpense(item._id, item.title);
+                            }}
+                            disabled={deletingId === item._id}
+                            className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition opacity-70 group-hover:opacity-100 disabled:opacity-40"
+                            title="Delete expense"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                      <div className="text-right">
-                        <div className="flex items-baseline justify-end gap-1">
-                          <span className="font-black text-[var(--text-bright)] text-sm sm:text-base">
-                            {formatNumber(item.amount)}
-                          </span>
-                          <span className="text-[11px] font-bold text-[var(--text-muted)]">
-                            MMK
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteExpense(item._id, item.title);
-                        }}
-                        disabled={deletingId === item._id}
-                        className="p-1.5 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition opacity-60 group-hover:opacity-100"
-                        title="Delete expense"
+                    {hasMultipleItems && isItemsExpanded && (
+                      <div
+                        className="mt-2 ml-10 sm:ml-11 p-2.5 rounded-lg bg-[var(--bg-deep)] border border-[var(--border)] space-y-1.5"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                        {itemEntries.map((subItem, idx) => (
+                          <div
+                            key={subItem._id || `${subItem.name}-${idx}`}
+                            className="flex items-center justify-between gap-3 text-xs"
+                          >
+                            <span className="text-[var(--text-primary)] font-medium truncate">
+                              {subItem.name}
+                            </span>
+                            <span className="text-[var(--text-bright)] font-bold shrink-0">
+                              {formatNumber(subItem.amount)}{' '}
+                              <span className="text-[10px] text-[var(--text-muted)] font-bold">
+                                MMK
+                              </span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -463,7 +646,24 @@ export default function ExpenseList({
         activity={selectedActivity}
         onClose={() => setSelectedActivity(null)}
         currentUser={currentUser}
+        onEditExpense={
+          onEditActivity
+            ? (item) => {
+                setSelectedActivity(null);
+                onEditActivity(item);
+              }
+            : undefined
+        }
         onDeleteExpense={handleDeleteExpense}
+        onEditSettlement={
+          onEditActivity
+            ? (item) => {
+                setSelectedActivity(null);
+                onEditActivity(item);
+              }
+            : undefined
+        }
+        onDeleteSettlement={handleDeleteSettlement}
         isDeleting={deletingId === selectedActivity?._id}
       />
 

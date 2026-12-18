@@ -77,6 +77,38 @@ export const getTodayDateString = () => {
 };
 
 /**
+ * Converts any Date/ISO/date string to local "YYYY-MM-DD" for date pickers
+ */
+export const toDateInputString = (dateValue) => {
+  if (!dateValue) return getTodayDateString();
+  if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+    return dateValue;
+  }
+  const d = new Date(dateValue);
+  if (isNaN(d.getTime())) return getTodayDateString();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * Formats a timestamp to readable date + time, e.g. "Dec 19, 2026, 2:15 AM"
+ */
+export const formatDateTime = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+};
+
+/**
  * Formats a date into a human relative time string (e.g. "Just now", "5m ago", "2h ago", "Yesterday", "3d ago")
  */
 export const formatRelativeTime = (dateString) => {

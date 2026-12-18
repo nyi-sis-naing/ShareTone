@@ -7,6 +7,8 @@ import {
   CheckCircle,
   ArrowRight,
   Sparkles,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { formatNumber } from '../utils/format';
 import { formatFullDate } from '../utils/date';
@@ -39,6 +41,9 @@ export default function ActivityCalendarView({
   settlements = [],
   onSelectActivity,
   currentUser,
+  onEditActivity,
+  onDeleteActivity,
+  deletingId = null,
 }) {
   const now = new Date();
   const todayStr = toDateString(now);
@@ -342,14 +347,31 @@ export default function ActivityCalendarView({
                     <Receipt className="w-3 h-3" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--text-bright)] group-hover:text-[var(--accent)] transition truncate">
-                      {item.title}
-                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-xs font-bold text-[var(--text-bright)] group-hover:text-[var(--accent)] transition truncate">
+                        {item.title}
+                      </p>
+                      {Array.isArray(item.items) && item.items.length > 0 && (
+                        <span className="text-[9px] font-bold px-1 py-0.2 rounded bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/30 shrink-0">
+                          {item.items.length} items
+                        </span>
+                      )}
+                      {(item.editHistory?.length > 0 || item.isEdited) && (
+                        <span className="text-[9px] font-black uppercase tracking-wider px-1 py-0.2 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                          Edited
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[10px] text-[var(--text-muted)]">
                       Paid by{' '}
                       <strong className="text-[var(--text-primary)]">
                         {item.paidBy?._id === currentUser?._id ? 'You' : item.paidBy?.name}
                       </strong>
+                      {item.createdBy?.name && (
+                        <span className="text-[var(--text-dimmer)]">
+                          {' '}• Added by {item.createdBy._id === currentUser?._id ? 'You' : item.createdBy.name}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -363,7 +385,40 @@ export default function ActivityCalendarView({
                       MMK
                     </span>
                   </div>
-                  <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--accent)] transition" />
+                  {onEditActivity || onDeleteActivity ? (
+                    <div className="flex items-center gap-0.5">
+                      {onEditActivity && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditActivity({ ...item, activityType: 'expense' });
+                          }}
+                          disabled={deletingId === item._id}
+                          className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                          title="Edit expense"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                      {onDeleteActivity && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteActivity({ ...item, activityType: 'expense' });
+                          }}
+                          disabled={deletingId === item._id}
+                          className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                          title="Delete expense"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--accent)] transition" />
+                  )}
                 </div>
               </div>
             ))}
@@ -380,11 +435,23 @@ export default function ActivityCalendarView({
                     <CheckCircle className="w-3 h-3" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--text-bright)] group-hover:text-[var(--accent)] transition truncate">
-                      {item.payer?.name} paid {item.receiver?.name}
-                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-xs font-bold text-[var(--text-bright)] group-hover:text-[var(--accent)] transition truncate">
+                        {item.payer?.name} paid {item.receiver?.name}
+                      </p>
+                      {(item.editHistory?.length > 0 || item.isEdited) && (
+                        <span className="text-[9px] font-black uppercase tracking-wider px-1 py-0.2 rounded bg-[#ecc48d]/15 text-[#ecc48d] border border-[#ecc48d]/30">
+                          Edited
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[10px] text-[var(--text-muted)]">
                       Debt repayment settled
+                      {item.createdBy?.name && (
+                        <span className="text-[var(--text-dimmer)]">
+                          {' '}• Added by {item.createdBy._id === currentUser?._id ? 'You' : item.createdBy.name}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -398,7 +465,40 @@ export default function ActivityCalendarView({
                       MMK
                     </span>
                   </div>
-                  <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--positive)] transition" />
+                  {onEditActivity || onDeleteActivity ? (
+                    <div className="flex items-center gap-0.5">
+                      {onEditActivity && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditActivity({ ...item, activityType: 'settlement' });
+                          }}
+                          disabled={deletingId === item._id}
+                          className="p-1 text-[var(--text-dimmer)] hover:text-[var(--accent)] hover:bg-[var(--accent)]/15 rounded-md transition"
+                          title="Edit settlement"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                      {onDeleteActivity && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteActivity({ ...item, activityType: 'settlement' });
+                          }}
+                          disabled={deletingId === item._id}
+                          className="p-1 text-[var(--text-dimmer)] hover:text-[var(--negative)] hover:bg-[var(--negative)]/15 rounded-md transition disabled:opacity-40"
+                          title="Delete settlement"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ArrowRight className="w-3 h-3 text-[var(--text-dimmer)] group-hover:text-[var(--positive)] transition" />
+                  )}
                 </div>
               </div>
             ))}

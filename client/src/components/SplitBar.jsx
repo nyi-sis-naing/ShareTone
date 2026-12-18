@@ -23,6 +23,9 @@ export default function SplitBar({
   participants = [],
   totalAmount = 0,
   mode = 'equal',
+  isBlurred = false,
+  isExpanded = true,
+  onToggleExpand,
   onDragChange,
   onSetSingleAmount,
   onSetTotalAmount,
@@ -228,26 +231,141 @@ export default function SplitBar({
     onDragChange(nextMap, []);
   };
 
-  return (
-    <div className="bg-[var(--bg-deep)] rounded-xl border border-[var(--border)] p-3.5 sm:p-4 space-y-2.5 select-none">
-      {/* Header Row */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-extrabold text-[var(--text-bright)] tracking-tight">
-            {isCustom ? 'Uneven Splitter' : 'Equal Split'}
-          </span>
-          {isCustom && totalAmount > 0 && (
-            <span className="text-[10px] font-semibold text-[var(--text-muted)] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border)]">
-              Drag ◇ to adjust • Click number to set
-            </span>
+  // Collapsed compact mode (Option 2): micro dot/initials row + 6px bottom edge accent line
+  if (!isExpanded) {
+    const compactSegments =
+      totalAmount > 0 && segments.some((s) => s.widthPct > 0)
+        ? segments
+        : participants.map((p) => ({
+            user: p.user,
+            color: p.color,
+            label: getInitials(p.user?.name),
+            widthPct: participants.length > 0 ? 100 / participants.length : 0,
+            val: 0,
+          }));
+
+    return (
+      <div
+        className={`rounded-b-lg border border-t border-[var(--border)] bg-[var(--bg-deep)] overflow-hidden select-none transition-all duration-300 ease-out ${
+          isBlurred ? 'border-[var(--accent)]/40' : ''
+        }`}
+      >
+        {/* Micro legend row + <> expand trigger */}
+        <div className="px-3 py-1.5 flex items-center justify-between gap-2">
+          <div
+            className={`flex items-center gap-2.5 flex-wrap min-w-0 transition-all duration-300 ease-out ${
+              isBlurred ? 'blur-[2px] opacity-55' : 'blur-0 opacity-100'
+            }`}
+          >
+            {participants.length === 0 ? (
+              <span className="text-[10px] text-[var(--text-dimmer)]">
+                No roommates selected
+              </span>
+            ) : (
+              compactSegments.map((seg) => (
+                <span
+                  key={`compact-legend-${seg.user._id}`}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--text-muted)] leading-none"
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: seg.color }}
+                  />
+                  <span className="text-[var(--text-primary)] font-bold">{seg.label}</span>
+                  {totalAmount > 0 && (
+                    <span className="text-[9px] text-[var(--text-dimmer)]">
+                      {Math.round(seg.widthPct)}%
+                    </span>
+                  )}
+                </span>
+              ))
+            )}
+          </div>
+
+          {onToggleExpand && (
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              className="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] hover:border-[var(--accent)]/50 text-[var(--accent)] hover:text-[var(--text-bright)] font-mono text-[10px] font-black leading-none tracking-tighter transition cursor-pointer shrink-0"
+              title="Expand split bar"
+              aria-label="Expand split bar"
+            >
+              &lt;&gt;
+            </button>
           )}
         </div>
 
-        <div className="text-xs font-bold text-[var(--text-muted)] sm:hidden">
-          Total Cost :{' '}
-          <span className="text-[var(--accent)] font-black">{formatMMK(totalAmount)}</span>
+        {/* Sleek 6px flat color line running along the bottom edge */}
+        <div
+          className={`flex h-1.5 w-full bg-[var(--bg-base)]/50 transition-all duration-300 ease-out ${
+            isBlurred ? 'blur-[2px] opacity-55' : 'blur-0 opacity-100'
+          }`}
+          title="Expand to adjust split bar"
+        >
+          {compactSegments.map((seg, idx) => (
+            <div
+              key={`compact-line-${seg.user._id}`}
+              className={`h-full transition-[width] duration-200 ease-out ${
+                idx < compactSegments.length - 1 ? 'border-r border-[var(--bg-deep)]' : ''
+              } ${totalAmount <= 0 ? 'opacity-55' : ''}`}
+              style={{
+                width: `${seg.widthPct}%`,
+                backgroundColor: seg.color,
+              }}
+            />
+          ))}
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative bg-[var(--bg-deep)] rounded-xl border p-3.5 sm:p-4 space-y-2.5 select-none transition-all duration-300 ease-out overflow-hidden ${
+        isBlurred
+          ? 'border-[var(--accent)]/40 shadow-inner'
+          : 'border-[var(--border)]'
+      }`}
+    >
+      <div
+        className={`space-y-2.5 transition-all duration-300 ease-out ${
+          isBlurred
+            ? 'blur-[3px] opacity-60 scale-[0.985] pointer-events-none'
+            : 'blur-0 opacity-100 scale-100'
+        }`}
+      >
+        {/* Header Row */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-extrabold text-[var(--text-bright)] tracking-tight">
+              {isCustom ? 'Uneven Splitter' : 'Equal Split'}
+            </span>
+            {isCustom && totalAmount > 0 && (
+              <span className="text-[10px] font-semibold text-[var(--text-muted)] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border)]">
+                Drag ◇ to adjust • Click number to set
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="text-xs font-bold text-[var(--text-muted)] sm:hidden">
+              Total Cost :{' '}
+              <span className="text-[var(--accent)] font-black">{formatMMK(totalAmount)}</span>
+            </div>
+
+            {onToggleExpand && (
+              <button
+                type="button"
+                onClick={onToggleExpand}
+                className="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] hover:border-[var(--accent)]/50 text-[var(--text-muted)] hover:text-[var(--accent)] font-mono text-[11px] font-black tracking-tighter transition cursor-pointer"
+                title="Collapse split bar"
+                aria-label="Collapse split bar"
+              >
+                &gt;&lt;
+              </button>
+            )}
+          </div>
+        </div>
 
       {participants.length === 0 ? (
         <div className="py-4 text-center text-xs text-[var(--text-dimmer)]">
@@ -419,10 +537,7 @@ export default function SplitBar({
                   }}
                 >
                   {seg.widthPct >= 7 && (
-                    <span
-                      className="text-[10px] font-black tracking-wide px-1.5 truncate text-white relative z-10"
-                      style={{ textShadow: '0 1px 2px rgba(0,0,0,0.45)' }}
-                    >
+                    <span className="text-[10px] font-black tracking-wide px-1.5 truncate text-[var(--on-accent)] relative z-10">
                       {seg.label}
                     </span>
                   )}
@@ -524,6 +639,19 @@ export default function SplitBar({
           </div>
         </div>
       )}
+      </div>
+
+      {/* Subtle focus overlay while typing Total Amount */}
+      <div
+        className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300 ease-out ${
+          isBlurred ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+        }`}
+        aria-hidden={!isBlurred}
+      >
+        <span className="px-3 py-1 rounded-full bg-[var(--bg-surface)]/85 backdrop-blur-xs border border-[var(--accent)]/40 shadow-md text-[11px] font-bold text-[var(--accent)] tracking-wide">
+          {totalAmount > 0 ? `Updating split for ${formatMMK(totalAmount)}...` : 'Setting total amount...'}
+        </span>
+      </div>
     </div>
   );
 }
