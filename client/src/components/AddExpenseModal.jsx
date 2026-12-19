@@ -1,14 +1,19 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
-import { X, Receipt, AlertCircle, Loader2, Pencil, UserCheck, Plus, Trash2 } from 'lucide-react';
+import { X, Receipt, AlertCircle, Loader2, Pencil, UserCheck, Plus, Trash2, Pin, Equal, SlidersHorizontal } from 'lucide-react';
 import { formatMMK } from '../utils/format';
 import { getTodayDateString, toDateInputString } from '../utils/date';
 import CustomDatePicker from './CustomDatePicker';
 import SplitBar from './SplitBar';
 import { assignParticipantColors } from '../utils/splitColors';
 import { useTheme } from '../context/ThemeContext';
-import { round2, buildEqualShares, applyCustomAmountEdit } from '../utils/splitMath';
+import {
+  round2,
+  buildEqualShares,
+  applyCustomAmountEdit,
+  unpinCustomParticipant,
+} from '../utils/splitMath';
 
 const getId = (val) => (val && typeof val === 'object' ? val._id : val) || '';
 
@@ -38,6 +43,7 @@ export default function AddExpenseModal({
   const [isBarExpanded, setIsBarExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pinNotice, setPinNotice] = useState('');
   const customRatiosRef = useRef(null);
 
   const buildRatiosSnapshot = (participantIds, amountsMap, total) => {
@@ -126,6 +132,7 @@ export default function AddExpenseModal({
     }
 
     setError('');
+    setPinNotice('');
     setIsEditingTotal(false);
     setIsBarExpanded(false);
     if (expenseToEdit && originalValues) {
@@ -209,6 +216,7 @@ export default function AddExpenseModal({
   const handleAmountChange = (nextVal) => {
     setAmount(nextVal);
     setError('');
+    setPinNotice('');
     const nextParsed = parseFloat(nextVal) || 0;
     if (splitMode !== 'custom') return;
 
@@ -271,6 +279,7 @@ export default function AddExpenseModal({
   const handleSplitModeChange = (nextMode) => {
     setSplitMode(nextMode);
     setError('');
+    setPinNotice('');
     if (nextMode === 'custom') {
       const selectedIds = orderedSelectedUsers.map((u) => u._id);
       setCustomAmounts(buildEqualShares(selectedIds, parsedAmount));
@@ -351,7 +360,7 @@ export default function AddExpenseModal({
   const handleCustomInputChange = (userId, rawVal) => {
     setError('');
     const selectedIds = orderedSelectedUsers.map((u) => u._id);
-    const { nextAmounts, nextPinned } = applyCustomAmountEdit({
+    const { nextAmounts, nextPinned, clamped, maxAllowed } = applyCustomAmountEdit({
       participantIds: selectedIds,
       currentAmounts: customAmounts,
       pinnedIds: pinnedUserIds,
@@ -362,13 +371,18 @@ export default function AddExpenseModal({
     });
     setCustomAmounts(nextAmounts);
     setPinnedUserIds(nextPinned);
+    setPinNotice(
+      clamped
+        ? `Capped at ${formatMMK(maxAllowed)} — other pinned amounts stay fixed (click their pin to unpin).`
+        : ''
+    );
     customRatiosRef.current = buildRatiosSnapshot(selectedIds, nextAmounts, parsedAmount);
   };
 
   const handleSetSingleAmountFromBar = (userId, numericVal) => {
     setError('');
     const selectedIds = orderedSelectedUsers.map((u) => u._id);
-    const { nextAmounts, nextPinned } = applyCustomAmountEdit({
+    const { nextAmounts, nextPinned, clamped, maxAllowed } = applyCustomAmountEdit({
       participantIds: selectedIds,
       currentAmounts: customAmounts,
       pinnedIds: pinnedUserIds,
@@ -379,11 +393,58 @@ export default function AddExpenseModal({
     });
     setCustomAmounts(nextAmounts);
     setPinnedUserIds(nextPinned);
+    setPinNotice(
+      clamped
+        ? `Capped at ${formatMMK(maxAllowed)} — other pinned amounts stay fixed (click their pin to unpin).`
+        : ''
+    );
     customRatiosRef.current = buildRatiosSnapshot(selectedIds, nextAmounts, parsedAmount);
+  };
+
+  const handleCustomDragSingle = (draggedId, numericVal, snapshot, dragPinnedIds) => {
+    setError('');
+    setPinNotice('');
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    const snapshotAmounts = {};
+    snapshot.forEach((item) => {
+      snapshotAmounts[item.id] = String(item.amount);
+    });
+    const { nextAmounts, nextPinned } = applyCustomAmountEdit({
+      participantIds: selectedIds,
+      currentAmounts: snapshotAmounts,
+      pinnedIds: dragPinnedIds,
+      targetUserId: draggedId,
+      rawValue: String(numericVal),
+      totalAmount: parsedAmount,
+      preserveInputText: false,
+    });
+    setCustomAmounts(nextAmounts);
+    setPinnedUserIds(nextPinned);
+    customRatiosRef.current = buildRatiosSnapshot(selectedIds, nextAmounts, parsedAmount);
+  };
+
+  const handleUnpinUser = (userId) => {
+    setError('');
+    setPinNotice('');
+    const selectedIds = orderedSelectedUsers.map((u) => u._id);
+    const { nextAmounts, nextPinned } = unpinCustomParticipant({
+      participantIds: selectedIds,
+      currentAmounts: customAmounts,
+      pinnedIds: pinnedUserIds,
+      targetUserId: userId,
+      totalAmount: parsedAmount,
+    });
+    setCustomAmounts(nextAmounts);
+    setPinnedUserIds(nextPinned);
+    customRatiosRef.current =
+      nextPinned.length === 0
+        ? null
+        : buildRatiosSnapshot(selectedIds, nextAmounts, parsedAmount);
   };
 
   const handleCustomDragChange = (nextAmountsByUserId, touchedIds = []) => {
     setError('');
+    setPinNotice('');
     const selectedIds = orderedSelectedUsers.map((u) => u._id);
     const next = { ...customAmounts };
     Object.entries(nextAmountsByUserId).forEach(([id, val]) => {
@@ -400,6 +461,7 @@ export default function AddExpenseModal({
     const selectedIds = orderedSelectedUsers.map((u) => u._id);
     setCustomAmounts(buildEqualShares(selectedIds, parsedAmount));
     setPinnedUserIds([]);
+    setPinNotice('');
     customRatiosRef.current = null;
     setError('');
   };
@@ -749,29 +811,28 @@ export default function AddExpenseModal({
             </select>
           </div>
 
-          {/* Split Between + Equal/Custom Dropdown */}
+          {/* Split + Equal/Custom Toggle Button */}
           <div>
             <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
                   Split
                 </span>
-                <select
-                  value={splitMode}
-                  onChange={(e) => handleSplitModeChange(e.target.value)}
-                  aria-label="Split mode"
-                  className="px-2 py-0.5 text-xs font-bold bg-[var(--bg-base)] border border-[var(--border)] hover:border-[var(--border-hover)] text-[var(--accent)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] transition cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => handleSplitModeChange(splitMode === 'equal' ? 'custom' : 'equal')}
+                  title={splitMode === 'equal' ? 'Switch to custom split' : 'Switch to equal split'}
+                  aria-label="Toggle split mode"
+                  aria-pressed={splitMode === 'custom'}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold bg-[var(--bg-base)] border border-[var(--border)] hover:border-[var(--accent)]/50 hover:bg-[var(--bg-surface)] text-[var(--accent)] rounded-lg transition-colors cursor-pointer"
                 >
-                  <option value="equal" className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                    Equal
-                  </option>
-                  <option value="custom" className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                    Custom
-                  </option>
-                </select>
-                <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                  Between
-                </span>
+                  {splitMode === 'equal' ? (
+                    <Equal className="w-3.5 h-3.5" />
+                  ) : (
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  )}
+                  <span>{splitMode === 'equal' ? 'Equal' : 'Custom'}</span>
+                </button>
               </div>
 
               <button
@@ -791,6 +852,8 @@ export default function AddExpenseModal({
               {users.map((u) => {
                 const isChecked = splitBetween.includes(u._id);
                 const participantColor = userColorMap[u._id] || u.avatarColor || 'var(--accent)';
+                const isPinned =
+                  splitMode === 'custom' && isChecked && pinnedUserIds.includes(u._id);
 
                 return (
                   <div
@@ -800,6 +863,14 @@ export default function AddExpenseModal({
                         ? 'bg-[var(--bg-surface)] border-[var(--border-hover)] text-[var(--text-bright)] font-medium shadow-2xs'
                         : 'bg-transparent border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]'
                     }`}
+                    style={
+                      isPinned
+                        ? {
+                            borderColor: `${participantColor}88`,
+                            boxShadow: `0 0 11px -3px ${participantColor}66, inset 0 0 0 1px ${participantColor}20`,
+                          }
+                        : undefined
+                    }
                   >
                     <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
                       <input
@@ -810,7 +881,10 @@ export default function AddExpenseModal({
                       />
                       <div
                         className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-[var(--on-accent)] font-black shrink-0"
-                        style={{ backgroundColor: participantColor }}
+                        style={{
+                          backgroundColor: participantColor,
+                          boxShadow: isPinned ? `0 0 8px 0 ${participantColor}88` : undefined,
+                        }}
                       >
                         {u.name.charAt(0)}
                       </div>
@@ -829,24 +903,49 @@ export default function AddExpenseModal({
                     )}
 
                     {isChecked && splitMode === 'custom' && (
-                      <div className="relative w-32 sm:w-36 shrink-0">
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          max={parsedAmount > 0 ? parsedAmount : undefined}
-                          placeholder={
-                            isEditMode && originalValues?.customAmounts?.[u._id] !== undefined
-                              ? originalValues.customAmounts[u._id]
-                              : '0'
-                          }
-                          value={customAmounts[u._id] ?? ''}
-                          onChange={(e) => handleCustomInputChange(u._id, e.target.value)}
-                          className="w-full pl-2.5 pr-10 py-1.5 text-xs bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold text-right transition"
-                        />
-                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-black text-[var(--text-muted)] pointer-events-none">
-                          MMK
-                        </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isPinned && (
+                          <button
+                            type="button"
+                            onClick={() => handleUnpinUser(u._id)}
+                            title="Pinned — stays fixed while auto users split the rest. Click to unpin."
+                            aria-label={`Unpin ${u.name}`}
+                            className="p-1 rounded transition hover:bg-[var(--bg-elevated)] cursor-pointer"
+                            style={{
+                              color: participantColor,
+                              filter: `drop-shadow(0 0 4px ${participantColor}99)`,
+                            }}
+                          >
+                            <Pin className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <div className="relative w-32 sm:w-36 shrink-0">
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            max={parsedAmount > 0 ? parsedAmount : undefined}
+                            placeholder={
+                              isEditMode && originalValues?.customAmounts?.[u._id] !== undefined
+                                ? originalValues.customAmounts[u._id]
+                                : '0'
+                            }
+                            value={customAmounts[u._id] ?? ''}
+                            onChange={(e) => handleCustomInputChange(u._id, e.target.value)}
+                            className="w-full pl-2.5 pr-10 py-1.5 text-xs bg-[var(--bg-base)] border border-[var(--border)] text-[var(--text-bright)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20 focus:border-[var(--accent)] font-bold text-right transition"
+                            style={
+                              isPinned
+                                ? {
+                                    borderColor: `${participantColor}99`,
+                                    boxShadow: `0 0 8px -2px ${participantColor}66`,
+                                  }
+                                : undefined
+                            }
+                          />
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-black text-[var(--text-muted)] pointer-events-none">
+                            MMK
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -860,10 +959,17 @@ export default function AddExpenseModal({
                 participants={splitBarParticipants}
                 totalAmount={parsedAmount}
                 mode={splitMode}
+                pinnedIds={pinnedUserIds}
                 isBlurred={isEditingTotal}
                 isExpanded={false}
                 onToggleExpand={() => setIsBarExpanded(true)}
               />
+            )}
+
+            {splitMode === 'custom' && pinNotice && (
+              <p className="mt-1.5 px-1 text-[11px] font-semibold text-[#F59E0B]">
+                {pinNotice}
+              </p>
             )}
           </div>
 
@@ -873,10 +979,12 @@ export default function AddExpenseModal({
               participants={splitBarParticipants}
               totalAmount={parsedAmount}
               mode={splitMode}
+              pinnedIds={pinnedUserIds}
               isBlurred={isEditingTotal}
               isExpanded={true}
               onToggleExpand={() => setIsBarExpanded(false)}
               onDragChange={handleCustomDragChange}
+              onDragSingle={handleCustomDragSingle}
               onSetSingleAmount={handleSetSingleAmountFromBar}
               onSetTotalAmount={
                 isMultiItem

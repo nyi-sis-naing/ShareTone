@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from 'react';
 import { formatMMK, formatNumber } from '../utils/format';
 
 const round2 = (num) => Math.round((num + Number.EPSILON) * 100) / 100;
@@ -12,21 +12,33 @@ const getInitials = (name = '') => {
 };
 
 const getDragStep = (total) => {
-  if (total >= 5000) return 100;
-  if (total >= 1000) return 50;
-  if (total >= 200) return 10;
-  if (total >= 20) return 1;
-  return 0.5;
+  if (total >= 100) return 100;
+  if (total >= 10) return 10;
+  return 1;
+};
+
+const getRulerTickStep = (total, baseStep) => {
+  if (!total || total <= 0 || baseStep <= 0) return baseStep;
+  const maxTicks = 40;
+  if (total / baseStep <= maxTicks) return baseStep;
+  const multipliers = [2, 5, 10, 20, 25, 50, 100, 250, 500, 1000];
+  for (const mult of multipliers) {
+    const candidate = baseStep * mult;
+    if (total / candidate <= maxTicks) return candidate;
+  }
+  return baseStep * Math.ceil(total / (baseStep * maxTicks));
 };
 
 export default function SplitBar({
   participants = [],
   totalAmount = 0,
   mode = 'equal',
+  pinnedIds = [],
   isBlurred = false,
   isExpanded = true,
   onToggleExpand,
   onDragChange,
+  onDragSingle,
   onSetSingleAmount,
   onSetTotalAmount,
   onEqualize,
@@ -39,11 +51,71 @@ export default function SplitBar({
   const [editValue, setEditValue] = useState('');
 
   const isCustom = mode === 'custom';
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
   const sumAmounts = round2(
     participants.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
   );
   const barMax = Math.max(totalAmount || 0, 1);
   const diff = round2((totalAmount || 0) - sumAmounts);
+  const hasGap = isCustom && totalAmount > 0 && diff > 0.05;
+  const rulerStep = getDragStep(totalAmount);
+
+  const rulerTicks = useMemo(() => {
+    if (!isCustom || totalAmount <= 0) return [];
+    const tickStep = getRulerTickStep(totalAmount, rulerStep);
+    if (!tickStep || tickStep <= 0) return [];
+    const ticks = [];
+    let index = 1;
+    while (index * tickStep < totalAmount - 0.01) {
+      const value = round2(index * tickStep);
+      ticks.push({
+        value,
+        pct: (value / barMax) * 100,
+        isMajor: index % 5 === 0,
+      });
+      index += 1;
+    }
+    return ticks;
+  }, [isCustom, totalAmount, rulerStep, barMax]);
+
+  const handleDiamondKeyDown = useCallback(
+    (e, index) => {
+      if (!isCustom || totalAmount <= 0) return;
+      const isInc = e.key === 'ArrowRight' || e.key === 'ArrowUp';
+      const isDec = e.key === 'ArrowLeft' || e.key === 'ArrowDown';
+      if (!isInc && !isDec) return;
+
+      e.preventDefault();
+      const target = participants[index];
+      if (!target) return;
+
+      const step = e.shiftKey ? 1 : rulerStep;
+      const currentVal = Math.max(0, Number(target.amount) || 0);
+      const pinnedOthersSum = round2(
+        participants.reduce(
+          (sum, p, idx) =>
+            idx !== index && pinnedSet.has(p.user?._id)
+              ? sum + Math.max(0, Number(p.amount) || 0)
+              : sum,
+          0
+        )
+      );
+      const maxAllowed = Math.max(0, round2(totalAmount - pinnedOthersSum));
+
+      let nextVal;
+      if (isInc) {
+        nextVal = Math.floor((currentVal + 0.001) / step) * step + step;
+      } else {
+        nextVal = Math.ceil((currentVal - 0.001) / step) * step - step;
+      }
+      nextVal = round2(Math.min(maxAllowed, Math.max(0, nextVal)));
+
+      if (onSetSingleAmount) {
+        onSetSingleAmount(target.user._id, nextVal);
+      }
+    },
+    [isCustom, totalAmount, participants, rulerStep, pinnedSet, onSetSingleAmount]
+  );
 
   const openInlineEdit = useCallback(
     (index) => {
@@ -82,6 +154,7 @@ export default function SplitBar({
       index,
       startX: e.clientX,
       moved: false,
+      pinnedIds: [...pinnedIds],
       snapshot: participants.map((p) => ({
         id: p.user._id,
         amount: Math.max(0, Number(p.amount) || 0),
@@ -106,42 +179,73 @@ export default function SplitBar({
       if (rect.width <= 0) return;
 
       const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-      const { index, snapshot } = state;
+      const { index, snapshot, pinnedIds: dragPinnedIds } = state;
       if (index >= snapshot.length - 1) return;
 
       const localMax = Math.max(totalAmount || 0, 1);
       const targetCumulative = ratio * localMax;
+      const draggedId = snapshot[index].id;
+      const dragPinnedSet = new Set(dragPinnedIds);
 
-      let prevSum = 0;
-      for (let j = 0; j < index; j++) {
-        prevSum += snapshot[j].amount;
+      let pinnedOthersSum = 0;
+      let pinnedLeftSum = 0;
+      let unpinnedLeftCount = 0;
+      let unpinnedRightCount = 0;
+
+      for (let j = 0; j < snapshot.length; j++) {
+        if (j === index) continue;
+        if (dragPinnedSet.has(snapshot[j].id)) {
+          pinnedOthersSum += snapshot[j].amount;
+          if (j < index) pinnedLeftSum += snapshot[j].amount;
+        } else {
+          if (j < index) unpinnedLeftCount += 1;
+          else unpinnedRightCount += 1;
+        }
       }
 
-      const pairSum = snapshot[index].amount + snapshot[index + 1].amount;
-      const clampedCumulative = Math.min(
-        prevSum + pairSum,
-        Math.max(prevSum, targetCumulative)
-      );
-      let rawNewAi = clampedCumulative - prevSum;
+      const unpinnedTotalCount = unpinnedLeftCount + unpinnedRightCount;
+      const maxForDragged = Math.max(0, round2(localMax - pinnedOthersSum));
+
+      let rawNewAi;
+      if (unpinnedTotalCount > 0 && unpinnedRightCount > 0) {
+        // Keep the dragged diamond aligned with the pointer while all unpinned
+        // others (both left and right) split the remaining total equally.
+        rawNewAi =
+          (unpinnedTotalCount * (targetCumulative - pinnedLeftSum) -
+            unpinnedLeftCount * maxForDragged) /
+          unpinnedRightCount;
+      } else if (unpinnedTotalCount > 0) {
+        let snapshotPrevSum = 0;
+        for (let j = 0; j < index; j++) {
+          snapshotPrevSum += snapshot[j].amount;
+        }
+        rawNewAi = targetCumulative - snapshotPrevSum;
+      } else {
+        rawNewAi = targetCumulative - pinnedLeftSum;
+      }
+
+      rawNewAi = Math.min(maxForDragged, Math.max(0, rawNewAi));
 
       const step = e.shiftKey ? 1 : getDragStep(totalAmount);
       if (rawNewAi < step * 0.35) {
         rawNewAi = 0;
-      } else if (pairSum - rawNewAi < step * 0.35) {
-        rawNewAi = pairSum;
+      } else if (maxForDragged - rawNewAi < step * 0.35) {
+        rawNewAi = maxForDragged;
       } else {
-        rawNewAi = Math.min(pairSum, Math.max(0, Math.round(rawNewAi / step) * step));
+        rawNewAi = Math.min(maxForDragged, Math.max(0, Math.round(rawNewAi / step) * step));
       }
 
-      const nextMap = {};
-      snapshot.forEach((item) => {
-        nextMap[item.id] = item.amount;
-      });
-      nextMap[snapshot[index].id] = round2(rawNewAi);
-      nextMap[snapshot[index + 1].id] = round2(Math.max(0, pairSum - rawNewAi));
+      const roundedNewAi = round2(rawNewAi);
 
-      if (onDragChange) {
-        onDragChange(nextMap, [snapshot[index].id, snapshot[index + 1].id]);
+      if (onDragSingle) {
+        onDragSingle(draggedId, roundedNewAi, snapshot, dragPinnedIds);
+      } else if (onDragChange) {
+        const nextMap = {};
+        snapshot.forEach((item) => {
+          nextMap[item.id] = item.amount;
+        });
+        nextMap[draggedId] = roundedNewAi;
+        onDragChange(nextMap, [draggedId]);
       }
     };
 
@@ -166,30 +270,60 @@ export default function SplitBar({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [draggingIndex, onDragChange, openInlineEdit, totalAmount]);
+  }, [draggingIndex, onDragChange, onDragSingle, openInlineEdit, totalAmount]);
 
-  // Build liquid segments & staggered diamond marker tiers
-  const { segments, markerTiers, hasStaggeredMarkers } = useMemo(() => {
+  // Build liquid segments, unfilled gap (before right-anchored last user), & staggered diamond tiers
+  const { segments, gapPct, markerTiers, hasStaggeredMarkers } = useMemo(() => {
     const builtSegments = [];
+    const lastIdx = participants.length - 1;
     let cumulative = 0;
 
     for (let index = 0; index < participants.length; index++) {
       const p = participants[index];
       const val = Math.max(0, Number(p.amount) || 0);
-      const startPct = (cumulative / barMax) * 100;
-      cumulative += val;
-      const endPct = Math.min(100, (cumulative / barMax) * 100);
-      const widthPct = Math.max(0, endPct - startPct);
-      builtSegments.push({
-        ...p,
-        index,
-        val,
-        startPct,
-        endPct,
-        widthPct,
-        label: getInitials(p.user?.name),
-      });
+      const rawWidthPct = Math.min(100, (val / barMax) * 100);
+      const isPinned = isCustom && pinnedSet.has(p.user?._id);
+
+      if (hasGap && index === lastIdx) {
+        const prevEnd = Math.min(100, (cumulative / barMax) * 100);
+        const startPct = Math.max(prevEnd, 100 - rawWidthPct);
+        builtSegments.push({
+          ...p,
+          index,
+          val,
+          startPct,
+          endPct: 100,
+          widthPct: Math.max(0, 100 - startPct),
+          label: getInitials(p.user?.name),
+          isPinned,
+        });
+      } else {
+        const startPct = Math.min(100, (cumulative / barMax) * 100);
+        cumulative += val;
+        const endPct = Math.min(100, (cumulative / barMax) * 100);
+        const widthPct = Math.max(0, endPct - startPct);
+        builtSegments.push({
+          ...p,
+          index,
+          val,
+          startPct,
+          endPct,
+          widthPct,
+          label: getInitials(p.user?.name),
+          isPinned,
+        });
+      }
     }
+
+    const computedGapPct =
+      hasGap && builtSegments.length > 0
+        ? Math.max(
+            0,
+            builtSegments.length === 1
+              ? builtSegments[0].startPct
+              : builtSegments[lastIdx].startPct - builtSegments[lastIdx - 1].endPct
+          )
+        : 0;
 
     const tiers = [];
     for (let idx = 0; idx < builtSegments.length; idx++) {
@@ -207,10 +341,11 @@ export default function SplitBar({
 
     return {
       segments: builtSegments,
+      gapPct: computedGapPct,
       markerTiers: tiers,
       hasStaggeredMarkers: isCustom && tiers.some((t) => t === 1),
     };
-  }, [participants, barMax, isCustom]);
+  }, [participants, barMax, isCustom, hasGap, pinnedSet]);
 
   const handleDistributeRemaining = () => {
     if (!onDragChange || participants.length === 0 || totalAmount <= 0 || diff <= 0.01) return;
@@ -234,7 +369,7 @@ export default function SplitBar({
   // Collapsed compact mode (Option 2): micro dot/initials row + 6px bottom edge accent line
   if (!isExpanded) {
     const compactSegments =
-      totalAmount > 0 && segments.some((s) => s.widthPct > 0)
+      totalAmount > 0 && (segments.some((s) => s.widthPct > 0) || hasGap)
         ? segments
         : participants.map((p) => ({
             user: p.user,
@@ -242,7 +377,10 @@ export default function SplitBar({
             label: getInitials(p.user?.name),
             widthPct: participants.length > 0 ? 100 / participants.length : 0,
             val: 0,
+            isPinned: isCustom && pinnedSet.has(p.user?._id),
           }));
+    const compactGapPct =
+      totalAmount > 0 && (segments.some((s) => s.widthPct > 0) || hasGap) ? gapPct : 0;
 
     return (
       <div
@@ -269,7 +407,10 @@ export default function SplitBar({
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ backgroundColor: seg.color }}
+                    style={{
+                      backgroundColor: seg.color,
+                      boxShadow: seg.isPinned ? `0 0 6px 1px ${seg.color}` : undefined,
+                    }}
                   />
                   <span className="text-[var(--text-primary)] font-bold">{seg.label}</span>
                   {totalAmount > 0 && (
@@ -302,18 +443,30 @@ export default function SplitBar({
           }`}
           title="Expand to adjust split bar"
         >
-          {compactSegments.map((seg, idx) => (
-            <div
-              key={`compact-line-${seg.user._id}`}
-              className={`h-full transition-[width] duration-200 ease-out ${
-                idx < compactSegments.length - 1 ? 'border-r border-[var(--bg-deep)]' : ''
-              } ${totalAmount <= 0 ? 'opacity-55' : ''}`}
-              style={{
-                width: `${seg.widthPct}%`,
-                backgroundColor: seg.color,
-              }}
-            />
-          ))}
+          {compactSegments.map((seg, idx) => {
+            const isLast = idx === compactSegments.length - 1;
+            return (
+              <Fragment key={`compact-line-wrap-${seg.user._id}`}>
+                {isLast && compactGapPct > 0 && (
+                  <div
+                    className="h-full bg-transparent shrink-0"
+                    style={{ width: `${compactGapPct}%` }}
+                    title={`Remaining unfilled: ${formatMMK(diff)}`}
+                  />
+                )}
+                <div
+                  className={`h-full transition-[width] duration-200 ease-out ${
+                    !isLast ? 'border-r border-[var(--bg-deep)]' : ''
+                  } ${totalAmount <= 0 ? 'opacity-55' : ''}`}
+                  style={{
+                    width: `${seg.widthPct}%`,
+                    backgroundColor: seg.color,
+                    boxShadow: seg.isPinned ? `0 0 6px ${seg.color}99` : undefined,
+                  }}
+                />
+              </Fragment>
+            );
+          })}
         </div>
       </div>
     );
@@ -342,7 +495,7 @@ export default function SplitBar({
             </span>
             {isCustom && totalAmount > 0 && (
               <span className="text-[10px] font-semibold text-[var(--text-muted)] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border)]">
-                Drag ◇ to adjust • Click number to set
+                Drag ◇ ({formatNumber(rulerStep)} MMK step) • Click number to set
               </span>
             )}
           </div>
@@ -446,7 +599,11 @@ export default function SplitBar({
                         <button
                           type="button"
                           onClick={() => openInlineEdit(idx)}
-                          title={`Click to set ${seg.user?.name}'s amount`}
+                          title={
+                            seg.isPinned
+                              ? `${seg.user?.name} (pinned) — click to change amount`
+                              : `Click to set ${seg.user?.name}'s amount`
+                          }
                           className={`px-1.5 py-0.5 rounded text-[10px] font-black whitespace-nowrap transition border shadow-2xs ${
                             isDragging
                               ? 'scale-105 bg-[var(--bg-surface)]'
@@ -454,7 +611,10 @@ export default function SplitBar({
                           }`}
                           style={{
                             color: seg.color,
-                            borderColor: `${seg.color}55`,
+                            borderColor: seg.isPinned ? seg.color : `${seg.color}55`,
+                            boxShadow: seg.isPinned
+                              ? `0 0 10px -1px ${seg.color}80, 0 0 2px 0 ${seg.color}66`
+                              : undefined,
                           }}
                         >
                           {formatNumber(seg.val)} MMK
@@ -466,13 +626,14 @@ export default function SplitBar({
                     <button
                       type="button"
                       onPointerDown={(e) => handlePointerDown(e, idx)}
+                      onKeyDown={(e) => handleDiamondKeyDown(e, idx)}
                       onClick={() => {
                         if (isLast) openInlineEdit(idx);
                       }}
                       title={
                         isLast
-                          ? `Click to set ${seg.user?.name}'s amount`
-                          : `Drag to move or click to set ${seg.user?.name}'s amount`
+                          ? `Click to set ${seg.user?.name}'s amount (Arrow keys: ±${formatNumber(rulerStep)} MMK)`
+                          : `Drag or use arrow keys (±${formatNumber(rulerStep)} MMK) • Click to set ${seg.user?.name}'s amount`
                       }
                       aria-label={
                         isLast
@@ -486,7 +647,13 @@ export default function SplitBar({
                       } ${isDragging ? 'scale-125' : ''}`}
                       style={{
                         borderColor: seg.color,
-                        backgroundColor: isDragging ? seg.color : 'var(--bg-surface)',
+                        backgroundColor:
+                          isDragging || seg.isPinned ? seg.color : 'var(--bg-surface)',
+                        boxShadow: seg.isPinned
+                          ? `0 0 9px 1px ${seg.color}99, 0 0 0 2px var(--bg-surface) inset`
+                          : isDragging
+                          ? `0 0 8px 1px ${seg.color}88`
+                          : undefined,
                       }}
                     />
 
@@ -516,40 +683,78 @@ export default function SplitBar({
                   'inset 0 2px 6px rgba(0,0,0,0.28), inset 0 -1px 2px rgba(255,255,255,0.14), 0 1px 2px rgba(0,0,0,0.08)',
               }}
             >
-              {/* Colored Liquid Segments */}
-              {segments.map((seg, idx) => (
-                <div
-                  key={`liquid-${seg.user._id}`}
-                  onClick={() => {
-                    if (isCustom) openInlineEdit(idx);
-                  }}
-                  title={`${seg.user?.name}: ${formatMMK(seg.val)}`}
-                  className={`h-full relative flex items-center justify-center overflow-hidden transition-[width] ${
-                    draggingIndex !== null ? 'duration-0' : 'duration-200 ease-out'
-                  } ${isCustom ? 'cursor-pointer' : ''} ${
-                    idx < segments.length - 1 ? 'border-r border-white/25' : ''
-                  }`}
-                  style={{
-                    width: `${seg.widthPct}%`,
-                    background: `linear-gradient(180deg, ${seg.color}D9 0%, ${seg.color} 48%, ${seg.color}CC 100%)`,
-                    boxShadow:
-                      'inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.22)',
-                  }}
-                >
-                  {seg.widthPct >= 7 && (
-                    <span className="text-[10px] font-black tracking-wide px-1.5 truncate text-[var(--on-accent)] relative z-10">
-                      {seg.label}
-                    </span>
-                  )}
-                </div>
-              ))}
+              {/* Colored Liquid Segments (last user stays anchored right when unfilled gap exists) */}
+              {segments.map((seg, idx) => {
+                const isLast = idx === segments.length - 1;
+                return (
+                  <Fragment key={`liquid-wrap-${seg.user._id}`}>
+                    {isLast && gapPct > 0 && (
+                      <div
+                        className={`h-full relative shrink-0 transition-[width] ${
+                          draggingIndex !== null ? 'duration-0' : 'duration-200 ease-out'
+                        }`}
+                        style={{
+                          width: `${gapPct}%`,
+                          backgroundImage:
+                            'repeating-linear-gradient(-45deg, transparent, transparent 4px, rgba(245, 158, 11, 0.14) 4px, rgba(245, 158, 11, 0.14) 8px)',
+                        }}
+                        title={`Remaining unfilled: ${formatMMK(diff)}`}
+                      >
+                        {idx > 0 && segments[idx - 1].widthPct > 0 && (
+                          <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-white/45 pointer-events-none" />
+                        )}
+                        {seg.widthPct > 0 && (
+                          <div className="absolute right-0 top-0 bottom-0 w-[2px] bg-white/45 pointer-events-none" />
+                        )}
+                      </div>
+                    )}
+                    <div
+                      onClick={() => {
+                        if (isCustom) openInlineEdit(idx);
+                      }}
+                      title={`${seg.user?.name}${seg.isPinned ? ' (pinned)' : ''}: ${formatMMK(seg.val)}`}
+                      className={`h-full relative flex items-center justify-center overflow-hidden transition-[width] ${
+                        draggingIndex !== null ? 'duration-0' : 'duration-200 ease-out'
+                      } ${isCustom ? 'cursor-pointer' : ''} ${
+                        idx < segments.length - 1 && !(gapPct > 0 && idx === segments.length - 2)
+                          ? 'border-r border-white/25'
+                          : ''
+                      } ${isLast && gapPct > 0 && seg.widthPct > 0 ? 'border-l border-white/35' : ''}`}
+                      style={{
+                        width: `${seg.widthPct}%`,
+                        background: `linear-gradient(180deg, ${seg.color}D9 0%, ${seg.color} 48%, ${seg.color}CC 100%)`,
+                        boxShadow: seg.isPinned
+                          ? `inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -2px 4px rgba(0,0,0,0.2), inset 0 0 10px ${seg.color}66`
+                          : 'inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.22)',
+                      }}
+                    >
+                      {seg.widthPct >= 7 && (
+                        <span className="text-[10px] font-black tracking-wide px-1.5 truncate text-[var(--on-accent)] relative z-10">
+                          {seg.label}
+                        </span>
+                      )}
+                    </div>
+                  </Fragment>
+                );
+              })}
 
-              {/* Liquid Meniscus Shine when Partially Filled */}
-              {isCustom && diff > 0.05 && sumAmounts > 0 && (
-                <div
-                  className="h-full w-[3px] -ml-[2px] bg-white/55 blur-[0.5px] pointer-events-none shrink-0 z-10"
-                  title={`Remaining empty capacity: ${formatMMK(diff)}`}
-                />
+              {/* Ruler Tick Marks (Custom Mode) */}
+              {isCustom && rulerTicks.length > 0 && (
+                <div className="absolute inset-0 pointer-events-none z-10">
+                  {rulerTicks.map((tick) => (
+                    <div
+                      key={`tick-${tick.value}`}
+                      className={`absolute bottom-0 w-[1px] -translate-x-1/2 ${
+                        tick.isMajor ? 'h-2.5' : 'h-1.5'
+                      }`}
+                      style={{
+                        left: `${tick.pct}%`,
+                        backgroundColor: 'var(--text-bright)',
+                        opacity: tick.isMajor ? 0.38 : 0.22,
+                      }}
+                    />
+                  ))}
+                </div>
               )}
 
               {/* Glass Tube Top Specular Reflection Streak */}
